@@ -6,6 +6,16 @@ Ob nach einem Update ein Neustart von Home Assistant nötig ist, steht in den
 Release-Notes auf GitHub und in HACS. Der Hinweis wird beim Veröffentlichen
 automatisch aus den geänderten Dateien ermittelt (siehe `scripts/release_notes.py`).
 
+## 1.2.0 – 2026-12-01
+
+Die ruhigere Optik aus 1.2.0rc1 (Einzelheiten darunter), dazu:
+
+### Neu
+- **Hauptzahlen zählen hoch**: Beim ersten Öffnen zählen die großen Zahlen (frei bis zum Gehalt, Kontostand, Budgets, Übersicht, Statistik) kurz von 0 auf ihren Wert. Jede Zahl nur einmal pro Öffnen; bei „Bewegung reduzieren“ im System stehen sie sofort da.
+
+### Behoben
+- Der Budget-Stand rechnet mit dem Datum der Zeitzone von Home Assistant statt der Systemzeit. Kurz nach Mitternacht konnte eine neue Ausgabe sonst im falschen Monat landen.
+
 ## 1.2.0rc1 – 2026-12-01
 
 Beta. Die App wirkt ruhiger und aufgeräumter, mit ein paar neuen Abkürzungen.

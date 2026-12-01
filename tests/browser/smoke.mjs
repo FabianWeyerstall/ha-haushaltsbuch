@@ -94,6 +94,17 @@ const tab = (view) => click(`[data-action="view"][data-view="${view}"]`);
 const close = async () => { const c = panel.locator('[data-action="close"]').first(); if (await c.count()) await c.click(); await page.waitForTimeout(300); };
 
 await step("Zeitleiste", tab("timeline"), "Strom");
+await step("Hauptzahlen zählen hoch", async () => {
+  await page.waitForTimeout(1000);
+  const figures = await panel.evaluate((el) => ({
+    counted: [...(el._counted || [])],
+    wrong: [...el.shadowRoot.querySelectorAll("[data-count]")]
+      .filter((x) => x.textContent !== el._moneyString(Number(x.dataset.value), "signed" in x.dataset))
+      .map((x) => `${x.dataset.count}: ${x.textContent}`),
+  }));
+  assert.ok(figures.counted.includes("hero") && figures.counted.includes("balance"), `counted ${figures.counted}`);
+  assert.deepEqual(figures.wrong, [], "figures end on their real value");
+});
 await step("Kontostand bearbeiten", click('[data-action="edit-balance"]'), "Kontostand"); await close();
 await step("Kalender", tab("calendar"), "GEZ");
 await step("Posten", tab("items"), "feste Kosten");

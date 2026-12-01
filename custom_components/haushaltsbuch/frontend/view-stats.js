@@ -227,15 +227,15 @@ export class StatsView {
     const hero = `<div class="card st-card st-hero">
       <div>
         <div class="st-label">${esc(heroLabel)}</div>
-        <div class="st-big-row"><span class="st-big ${rest < 0 ? "neg" : ""}">${this._money(rest / perYear)}</span>
+        <div class="st-big-row"><span class="st-big ${rest < 0 ? "neg" : ""}">${this._money(rest / perYear, false, "st-rest")}</span>
           ${restDiff !== null && Math.abs(restDiff) >= 1 ? `<span class="badge ${restDiff > 0 ? "good" : "bad"}">${restDiff > 0 ? "▲" : "▼"} ${this._moneyPlain(Math.abs(restDiff))} ${tr(`ggü. ${vsLabel}`, `vs ${vsLabel}`)}</span>` : ""}</div>
         <div class="hint st-source">${tr(`Echte Umsätze aus deinen CSV-Importen, Stand ${shortDay(lastDate)}`, `Real transactions from your CSV imports, as of ${shortDay(lastDate)}.`)}${monthStart ? tr(" Der Monat läuft wie überall von Gehalt zu Gehalt.", " As everywhere, the month runs from payday to payday.") : ""}</div>
         <div class="hint">${share === null ? "" : rest >= 0 ? tr(`Du hast ${share} % deines Einkommens behalten.`, `You kept ${share} % of your income.`) : tr(`Du hast ${this._moneyPlain(-rest / perYear)} mehr ausgegeben als eingenommen.`, `You spent ${this._moneyPlain(-rest / perYear)} more than you earned.`)}</div>
       </div>
       ${share !== null && rest >= 0 ? `<div class="st-rate"><div class="st-rate-bar"><span style="width:${Math.max(0, Math.min(100, share))}%"></span></div><span class="hint">${tr(`Sparquote ${share} %`, `Savings rate ${share} %`)}</span></div>` : ""}
       <div class="st-kpis">
-        <div class="st-kpi"><span class="st-label">${tr("Eingenommen", "Income")}</span><span class="st-kpi-v">${this._money(now.income / perYear)}</span>${was ? badge(pctOf(now.income, was.income), true) : ""}${spark(sparkSums.map((s) => s.income), "var(--success-color, #1baf7a)")}</div>
-        <div class="st-kpi"><span class="st-label">${tr("Ausgegeben", "Spent")}</span><span class="st-kpi-v">${this._money(now.expense / perYear)}</span>${was ? badge(pctOf(now.expense, was.expense), false) : ""}${spark(sparkSums.map((s) => s.expense), "var(--error-color, #e34948)")}</div>
+        <div class="st-kpi"><span class="st-label">${tr("Eingenommen", "Income")}</span><span class="st-kpi-v">${this._money(now.income / perYear, false, "st-in")}</span>${was ? badge(pctOf(now.income, was.income), true) : ""}${spark(sparkSums.map((s) => s.income), "var(--success-color, #1baf7a)")}</div>
+        <div class="st-kpi"><span class="st-label">${tr("Ausgegeben", "Spent")}</span><span class="st-kpi-v">${this._money(now.expense / perYear, false, "st-out")}</span>${was ? badge(pctOf(now.expense, was.expense), false) : ""}${spark(sparkSums.map((s) => s.expense), "var(--error-color, #e34948)")}</div>
       </div>
     </div>`;
 

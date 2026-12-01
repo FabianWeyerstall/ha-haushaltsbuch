@@ -286,11 +286,54 @@ class HaushaltsbuchPanel extends HTMLElement {
     return `<span class="money">${new Intl.NumberFormat(this._numberLocale(), { style: "currency", currency }).format(value)}</span>`;
   }
 
-  _money(value, signed = false) {
+  _moneyString(value, signed = false) {
     const currency = this._state?.currency || "EUR";
     const text = new Intl.NumberFormat(this._numberLocale(), { style: "currency", currency }).format(Math.abs(value));
     const sign = value < 0 ? "−" : signed ? "+" : "";
-    return `<span class="money">${sign}${text}</span>`;
+    return sign + text;
+  }
+
+  /**
+   * Amount with markup. With `countKey` the number counts up from 0 the first
+   * time it appears after the panel was opened (see _countUp).
+   */
+  _money(value, signed = false, countKey = "") {
+    const count = countKey ? ` data-count="${esc(countKey)}" data-value="${value}"${signed ? " data-signed" : ""}` : "";
+    return `<span class="money"${count}>${this._moneyString(value, signed)}</span>`;
+  }
+
+  /**
+   * Main figures count up from 0 once per opening of the panel, like a
+   * counter. Each figure only once, so reloads and clicks do not replay it.
+   * Off when the system asks for reduced motion.
+   */
+  _countUp() {
+    const els = [...this.shadowRoot.querySelectorAll("[data-count]")];
+    if (!els.length) return;
+    this._counted = this._counted || new Set();
+    const fresh = els.filter((el) => !this._counted.has(el.dataset.count));
+    fresh.forEach((el) => this._counted.add(el.dataset.count));
+    let reduce = false;
+    try {
+      reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    } catch (err) {
+      reduce = false;
+    }
+    if (reduce || !fresh.length) return;
+    const duration = 900;
+    const start = performance.now();
+    const targets = fresh.map((el) => ({ el, value: Number(el.dataset.value) || 0, signed: "signed" in el.dataset }));
+    const frame = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      for (const { el, value, signed } of targets) {
+        if (!el.isConnected) continue;
+        el.textContent = this._moneyString(t >= 1 ? value : value * eased, signed);
+      }
+      if (t < 1 && targets.some((x) => x.el.isConnected)) requestAnimationFrame(frame);
+    };
+    targets.forEach(({ el, signed }) => (el.textContent = this._moneyString(0, signed)));
+    requestAnimationFrame(frame);
   }
 
   _dateLabel(isoDate) {
@@ -414,6 +457,7 @@ class HaushaltsbuchPanel extends HTMLElement {
     `;
     this._updateMenuButton();
     if (this._search && this._view === "items") this._applySearch();
+    this._countUp();
   }
 
   _updateMenuButton() {
