@@ -31,7 +31,7 @@ export class TimelineView {
           <div class="label">${label}${this._help(salary
             ? tr(`Dein erwarteter Kontostand am Tag vor dem nächsten Gehalt (${salary.name}), mit allen sicheren und wahrscheinlichen Abbuchungen und dem Rest deiner Budgets bis dahin. „Vorsichtig“ zählt nur sichere Einnahmen.`, `Your expected balance the day before the next salary (${salary.name}), with all certain and likely debits and what is left of your budgets until then. “Cautious” counts certain income only.`)
             : tr("Dein erwarteter Kontostand am letzten Tag des Monats, mit allen sicheren und wahrscheinlichen Buchungen und dem Rest deiner Budgets. Kommt dein Gehalt am Monatsende, setze im Gehalts-Posten „Mein Monat beginnt mit dieser Einnahme“, dann steht hier, was bis zum Gehalt frei ist.", "Your expected balance on the last day of the month, with all certain and likely bookings and what is left of your budgets. If your salary comes at the end of the month, tick “My month starts with this income” in the salary entry to see what is left before payday."))}</div>
-          <div class="hero-value ${target.balance_likely < 0 ? "neg" : ""}">${this._money(target.balance_likely)}</div>
+          <div class="hero-value ${target.balance_likely < 0 ? "neg" : ""}">${this._money(target.balance_likely, false, "hero")}</div>
           <div class="sub">${tr("nach allen Abbuchungen und Budgets bis dahin", "after all debits and budgets until then")} · ${tr("vorsichtig", "cautious")} ${this._money(target.balance_sure)}</div>
         </div>`
       : `<div class="card hero">
@@ -48,14 +48,14 @@ export class TimelineView {
     const budgetTile = budgets.length
       ? `<button class="tile" data-action="view" data-view="dashboard" aria-label="${tr("Budgets ansehen", "Show budgets")}">
           <div class="label">${tr("Budgets", "Budgets")} ${monthLabel}</div>
-          <div class="tile-value ${spent > total + 0.005 ? "neg" : ""}">${this._money(spent)} <small>${tr("von", "of")} ${this._money(total)}</small></div>
+          <div class="tile-value ${spent > total + 0.005 ? "neg" : ""}">${this._money(spent, false, "budgets")} <small>${tr("von", "of")} ${this._money(total)}</small></div>
           <div class="budget-bar thin ${spent > total + 0.005 ? "over" : spent > planned + 0.005 ? "ahead" : ""}"><span style="width:${total ? Math.min(100, (spent / total) * 100) : 0}%"></span><i style="left:${total ? Math.min(100, (planned / total) * 100) : 0}%"></i></div>
         </button>`
       : "";
     const balanceTile = known
       ? `<button class="tile" data-action="edit-balance" aria-label="${tr("Kontostand ändern", "Change balance")}">
           <div class="label">${account}</div>
-          <div class="tile-value">${this._money(b.balance)}</div>
+          <div class="tile-value">${this._money(b.balance, false, "balance")}</div>
           <div class="sub">${tr("Stand", "As of")} ${shortDay(b.balance_date)} · <span class="link">${tr("ändern", "change")}</span></div>
         </button>`
       : "";
