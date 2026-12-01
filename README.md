@@ -23,8 +23,9 @@ Alle Posten werden von Hand erfasst. Es gibt keine Bankanbindung, und die Daten 
 
 ## Funktionen
 
-- **Zeitleiste** der nächsten 7, 30 oder 90 Tage mit erwartetem Kontostand pro Tag
-- **Kalender** als Monatsansicht mit allen Fälligkeiten
+- **Vier Tabs plus „Mehr“**: Zeitleiste (Liste oder Kalender), Posten, Übersicht (Überblick oder Monate) und Statistik. Unter „Mehr“ liegen Import/Export, Haushalte und Sicherungen.
+- **Zeitleiste** der nächsten 7, 30 oder 90 Tage mit erwartetem Kontostand pro Tag. Ganz oben eine große Zahl: was bis zum nächsten Gehalt (oder bis Monatsende) frei ist.
+- **Kalender** als Monatsansicht mit allen Fälligkeiten (Umschalter „Kalender“ in der Zeitleiste)
 - **Posten** mit Name, Betrag, Kategorie, Symbol und Turnus: einmalig, wöchentlich, monatlich, **monatlich am Wochentag** (z.B. letzter Donnerstag), vierteljährlich, halbjährlich, jährlich, alle X Monate, feste Termine im Jahr oder **gleitend** (der nächste Termin richtet sich nach dem letzten, z.B. Friseur)
 - **Sicherheitsstufe** pro Buchung: *sicher*, *wahrscheinlich* oder *unsicher*. Sie ergibt sich aus Schwankung von Betrag und Datum und daraus, ob die letzten Buchungen pünktlich bestätigt wurden. Pro Posten auch fest einstellbar.
 - **Preisänderungen**: neuer Betrag ab einem Datum, frühere Buchungen behalten den alten Betrag
@@ -36,11 +37,14 @@ Alle Posten werden von Hand erfasst. Es gibt keine Bankanbindung, und die Daten 
 - **Wochenenden und Bankfeiertage**: Buchungen rutschen auf den nächsten Bankarbeitstag, das Gehalt auf den vorherigen (pro Posten einstellbar)
 - **Gehaltsmonat**: Kommt das Gehalt am Monatsende (z.B. am letzten Donnerstag), laufen Monate und Auswertungen von Gehalt zu Gehalt, und die Übersicht zeigt den Stand **vor dem nächsten Gehalt**
 - **Monatsübersicht** mit Einnahmen, Ausgaben und Saldo für 12 Monate. **Sonderposten** (alles, was nicht jeden Monat kommt, z.B. GEZ, Versicherungen, Bonus) sind pro Monat und in Zeitleiste und Kalender gelb markiert. Darunter die **Ausgaben nach Kategorie** für die nächsten 12 Monate.
-- **Übersicht** als Dashboard mit Kennzahlen und Kreisdiagramm nach Kategorie
+- **Übersicht** mit **„Kurz gesagt“** (der Monat in ein paar Sätzen), Budgets, Kennzahlen und Kreisdiagramm nach Kategorie
+- **Budget ausgleichen**: Ist ein Budget überzogen, schlägt die App vor, es aus einem anderen Budget mit Rest auszugleichen, mit einem Tipp
+- **„+“-Knopf** unten rechts: Ausgabe erfassen oder neuer Posten, von jeder Seite aus
+- **Rückgängig**: Gelöschte Posten und Ausgaben lassen sich direkt danach wiederholen, ohne vorherige Nachfrage
 - **Suche** in den Posten und **alle offenen Buchungen auf einmal bestätigen**
 - **Vorlagen** für typische Posten (GEZ, Strom, Internet, Handy, Versicherungen, Kfz-Steuer, Streaming-Abos, Gehalt, Sparen, Tanken, Räderwechsel, Haus …). „Haus“ legt einen einmaligen Posten in der Kategorie Haus an, für alles, was am Haus noch ansteht.
 - **Posten duplizieren**: Im geöffneten Posten unten auf **Duplizieren** tippen. Die Kopie übernimmt alle Einstellungen, Name, Betrag und den Rest passt du an und speicherst. Bisherige Buchungen werden nicht mitkopiert.
-- **Export und Import** der eigenen Posten als JSON-Datei, z.B. als Sicherung oder zum Umzug auf eine andere HA-Instanz. Beim Import wählbar: hinzufügen (Doppelte werden übersprungen) oder ersetzen
+- **Export und Import** (unter „Mehr“) der eigenen Posten als JSON-Datei, z.B. als Sicherung oder zum Umzug auf eine andere HA-Instanz. Beim Import wählbar: hinzufügen (Doppelte werden übersprungen) oder ersetzen
 
 ## Installation
 
@@ -72,9 +76,9 @@ Was du am **Posten** änderst (Betrag, Turnus, Kategorie), gilt für alle Buchun
 
 ### Kontostand und Vorschau
 
-Du trägst ab und zu deinen echten **Kontostand** ein. Von diesem Tag an zählt das Haushaltsbuch alle kommenden Buchungen dazu oder zieht sie ab und zeigt rechts neben jedem Tag den **erwarteten Kontostand**. Oben in der Zeitleiste stehen zwei Werte:
+Du trägst ab und zu deinen echten **Kontostand** ein. Von diesem Tag an zählt das Haushaltsbuch alle kommenden Buchungen dazu oder zieht sie ab und zeigt rechts neben jedem Tag den **erwarteten Kontostand**. Oben in der Zeitleiste steht eine große Zahl mit zwei Werten:
 
-- **Am …** (große Zahl): mit sicheren und wahrscheinlichen Buchungen und Budgets. Das ist die realistische Erwartung.
+- **Frei bis zum Gehalt am …** (mit [Gehaltsmonat](#gehalt-am-monatsende-gehaltsmonat)) oder **Erwartet am Monatsende**: mit sicheren und wahrscheinlichen Buchungen und Budgets. Das ist die realistische Erwartung.
 - **vorsichtig**: zählt nur *sichere* Einnahmen, aber alle sicheren und wahrscheinlichen Ausgaben und Budgets. Das ist die vorsichtige Untergrenze und liegt nie über dem erwarteten Wert.
 
 Unsichere Buchungen werden angezeigt, aber nicht eingerechnet.
@@ -105,11 +109,11 @@ Fällt eine Buchung auf ein Wochenende oder einen Bankfeiertag (Neujahr, Karfrei
 
 ### 1. Kontostand setzen
 
-Tab **Zeitleiste** → **Kontostand setzen**. Trag den aktuellen Stand aus deiner Banking-App ein. Ab diesem Stand rechnet die Zeitleiste den erwarteten Kontostand Tag für Tag weiter. Setz ihn ab und zu neu, z.B. einmal im Monat nach dem Gehalt, dann bleibt die Vorschau genau.
+Tab **Zeitleiste** → Kachel **Kontostand** antippen (oder **Kontostand eintragen**, solange noch keiner gesetzt ist). Trag den aktuellen Stand aus deiner Banking-App ein. Ab diesem Stand rechnet die Zeitleiste den erwarteten Kontostand Tag für Tag weiter. Setz ihn ab und zu neu, z.B. einmal im Monat nach dem Gehalt, dann bleibt die Vorschau genau.
 
 ### 2. Posten anlegen
 
-Tab **Posten** → **+ Neuer Posten**.
+Tab **Posten** → **+ Neuer Posten**, oder von jeder Seite unten rechts **+** → **Neuer Posten**.
 
 <p>
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/08-neuer-posten.png" alt="Neuer Posten mit Vorlage" width="240">
@@ -176,9 +180,9 @@ Viele bekommen ihr Gehalt nicht am 1., sondern am Monatsende, z.B. **immer am le
 Was sich dadurch ändert:
 
 - **Monate:** Jeder Monat läuft von Gehalt zu Gehalt. Unter dem Monatsnamen steht, ab wann er zählt, z.B. „Nov 26, ab 29.10.“. Ein Gehalt nach dem 15. gehört zum Folgemonat, ein Gehalt Ende Oktober also zum November, zusammen mit den Abbuchungen, die es bezahlt.
-- **Übersicht:** Statt „Erwartet zum Monatsende“ steht dort **„Vor dem nächsten Gehalt“**: was am Tag vor dem nächsten Gehalt übrig ist, wenn alle Abbuchungen des Monats schon runter sind. Das ist die ehrliche Zahl dafür, wie viel wirklich übrig bleibt.
+- **Zeitleiste:** Die große Zahl oben heißt statt „Erwartet am Monatsende“ **„Frei bis zum Gehalt am …“**: was am Tag vor dem nächsten Gehalt übrig ist, wenn alle Abbuchungen des Monats schon runter sind. Das ist die ehrliche Zahl dafür, wie viel wirklich übrig bleibt. „Kurz gesagt“ in der Übersicht nennt sie auch.
 - Auch die Auswertungen der Übersicht (Kategorien, Sicherheit, Sonderposten) rechnen in diesen Gehaltsmonaten.
-- **Zeitleiste und Kalender** bleiben, wie sie sind. Der Kalender zeigt weiter normale Kalendermonate.
+- Die **Tage der Zeitleiste und der Kalender** bleiben, wie sie sind. Der Kalender zeigt weiter normale Kalendermonate.
 
 Das Häkchen kann immer nur eine Einnahme haben und gilt für dich persönlich. Nimmst du es wieder raus, rechnet die App wieder in Kalendermonaten.
 
@@ -188,10 +192,10 @@ Ein Budget wie „Lebensmittel 600 € pro Monat“ ist zuerst nur ein Platzhalt
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/15-budget.png" alt="Budgets diesen Monat mit eingetragenen Ausgaben" width="260">
 
-- Oben in der **Zeitleiste** und in der **Übersicht** steht die Karte **Budgets diesen Monat**. Pro Budget: wie viel schon weg ist, wie viel noch übrig ist und wie viel das pro Tag bis zum Monatsende macht.
-- **Grüner Balken:** alles im Plan. **Orange:** schneller ausgegeben als geplant. Der Strich im Balken zeigt, wie viel bis heute gleichmäßig verteilt dran wäre. **Rot:** Budget überzogen, dort steht dann z.B. „68 € drüber“.
-- **+ Ausgabe** öffnet ein kleines Formular: Budget, Betrag, Datum und eine Notiz wie „Wocheneinkauf“. Das **Datum** steht auf heute. Hast du etwas vergessen, stell es einfach zurück. Die Ausgabe zählt in dem Monat, in dem das Datum liegt.
-- Ein Budget antippen zeigt alle Ausgaben des Monats. Eine Ausgabe antippen öffnet sie zum Ändern: Betrag, Datum, Notiz oder ein anderes Budget. Mit ✕ löschst du sie.
+- In der **Übersicht** steht die Karte **Budgets diesen Monat**, in der Zeitleiste oben eine kleine Kachel mit allen Budgets zusammen (antippen führt zur Karte). Pro Budget: wie viel schon weg ist, wie viel noch übrig ist und wie viel das pro Tag bis zum Monatsende macht.
+- **Grüner Balken:** alles im Plan. **Orange:** schneller ausgegeben als geplant. Der Strich im Balken zeigt, wie viel bis heute gleichmäßig verteilt dran wäre. **Rot:** Budget überzogen, dort steht dann z.B. „68 € drüber“, und darunter der Vorschlag **Ausgleichen mit 68 € aus Lebensmittel**. Ein Tipp auf **Ausgleichen** verschiebt das Geld für diesen Monat von einem Budget mit Rest ins überzogene (reicht ein Budget nicht, aus mehreren). Die Umbuchung steht in beiden Budgets bei den Ausgaben und lässt sich mit ✕ zurücknehmen. Der Gesamtbetrag aller Budgets bleibt gleich.
+- **+ Ausgabe** (oder unten rechts **+** → **Ausgabe erfassen**) öffnet ein kleines Formular: Budget, Betrag, Datum und eine Notiz wie „Wocheneinkauf“. Das **Datum** steht auf heute. Hast du etwas vergessen, stell es einfach zurück. Die Ausgabe zählt in dem Monat, in dem das Datum liegt.
+- Ein Budget antippen zeigt alle Ausgaben des Monats. Eine Ausgabe antippen öffnet sie zum Ändern: Betrag, Datum, Notiz oder ein anderes Budget. Mit ✕ löschst du sie, unten erscheint dann kurz **Rückgängig**.
 - Für den Kontostand zählen vergangene Tage mit den echten Beträgen. Was vom Budget übrig ist, wird auf die restlichen Tage verteilt. Am Monatsende **verfällt** der Rest, der neue Monat startet wieder mit dem vollen Budget. Bist du drüber, wird nichts mehr zusätzlich abgezogen.
 - **Sammeltopf für Ungeplantes:** Für Käufe, die mal 5 € und mal 50 € kosten (z.B. etwas fürs Haus), legst du ein Budget mit **0 €** an, am einfachsten mit der Vorlage **Ungeplantes**. Es zieht nichts im Voraus ab, nur was du einträgst, geht vom Kontostand ab und zählt in den Auswertungen. In der Karte steht dann „45 € ausgegeben“ statt eines Balkens.
 - Mit [Gehaltsmonat](#gehalt-am-monatsende-gehaltsmonat) läuft auch der Budget-Monat von Gehalt zu Gehalt.
@@ -223,11 +227,12 @@ Testen kannst du die Aktion unter **Entwicklerwerkzeuge → Aktionen**. Die Ausg
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/03-zeitleiste-tage.png" alt="Zeitleiste Tage" width="240">
 </p>
 
-- Oben: dein letzter Kontostand und der erwartete Stand am Ende des Zeitraums.
-- **Zu bestätigen**: fällige, noch offene Buchungen der letzten drei Wochen. Direkt mit **gebucht** oder **ausgefallen** abhaken, oder mit **Alle … gebucht** alles auf einmal (erscheint ab zwei offenen Buchungen).
+- Oben groß: was bis zum nächsten Gehalt (oder Monatsende) frei ist. Darunter zwei Kacheln: dein letzter Kontostand und wie viel von deinen Budgets diesen Monat schon weg ist.
+- **Zu bestätigen**: fällige, noch offene Buchungen der letzten drei Wochen. Direkt mit **✓** (gebucht) oder **✕** (ausgefallen) abhaken, oder mit **Alle … gebucht** alles auf einmal (erscheint ab zwei offenen Buchungen).
 - **Kündigungsfristen**: Verträge, die du bald kündigen müsstest.
-- Darunter jeder Tag mit seinen Buchungen. Rechts neben dem Datum steht der erwartete Kontostand am Ende dieses Tages. Oben wählst du 7, 30 oder 90 Tage.
-- Das farbige Etikett zeigt die Sicherheitsstufe. Gelb hinterlegt mit ★ sind **Sonderposten**, also Buchungen, die nicht jeden Monat kommen (z.B. GEZ vierteljährlich, Räderwechsel).
+- Darunter jeder Tag mit seinen Buchungen. Rechts neben dem Datum steht der erwartete Kontostand am Ende dieses Tages. Über der Liste wählst du 7, 30 oder 90 Tage und schaltest auf **Kalender** um.
+- Der farbige Punkt zeigt die Sicherheitsstufe (grün sicher, gelb wahrscheinlich, grau unsicher), die Legende steht unter der Liste. Mit ★ markiert sind **Sonderposten**, also Buchungen, die nicht jeden Monat kommen (z.B. GEZ vierteljährlich, Räderwechsel).
+- Die graue Zeile unter einem Tag (z.B. „Lebensmittel-Budget, 7 Tage“) zeigt, wie viel Budget seit dem Tag davor abgezogen wurde.
 
 ### Die Knöpfe einer Buchung
 
@@ -266,19 +271,19 @@ Wer das Tanken nicht einzeln pflegen will, legt stattdessen ein **Budget pro Mon
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/06-kalender.png" alt="Kalender" width="260">
 
-Die Monatsansicht zeigt an jedem Tag die Symbole der Buchungen und die Tagessumme. Ohne Auswahl stehen darunter alle Buchungen des Monats. Tippst du auf einen Tag, siehst du nur diesen Tag. Mit **ganzer Monat** kommst du zurück zur Monatsliste. Ausgefallene Buchungen werden im Kalender nicht gezeigt.
+In der Zeitleiste über der Liste auf **Kalender** umschalten. Die Monatsansicht zeigt an jedem Tag die Symbole der Buchungen und die Tagessumme. Ohne Auswahl stehen darunter alle Buchungen des Monats. Tippst du auf einen Tag, siehst du nur diesen Tag. Mit **ganzer Monat** kommst du zurück zur Monatsliste. Ausgefallene Buchungen werden im Kalender nicht gezeigt.
 
 ### 5. Posten
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/07-posten.png" alt="Postenliste" width="260">
 
-Alle Posten nach Kategorie. Oben siehst du Einnahmen und Ausgaben pro Monat und die Ausgaben pro Jahr. Dafür werden alle wiederkehrenden Posten auf einen Monat umgerechnet, ein jährlicher Posten mit 120 € zählt also mit 10 € pro Monat. Einmalige Posten zählen hier nicht mit. Über das Suchfeld findest du Posten nach Name, Kategorie oder Notiz.
+Alle Posten in einer Liste, nach Kategorie gruppiert. Oben steht, was deine Ausgaben pro Monat sind und wie viel davon feste Kosten und Budgets sind. Dafür werden alle wiederkehrenden Posten auf einen Monat umgerechnet, ein jährlicher Posten mit 120 € zählt also mit 10 € pro Monat. Einmalige Posten zählen hier nicht mit. Mehr Zahlen stehen in der Übersicht. Über das Suchfeld findest du Posten nach Name, Kategorie oder Notiz.
 
 ### 6. Monate
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/10-monate.png" alt="Monatsübersicht" width="260">
 
-Für die nächsten 12 Monate stehen hier Einnahmen (grün) und Ausgaben (rot) als Balken. Volle Balken sind sichere und wahrscheinliche Buchungen, der helle Zusatz sind unsichere. Rechts steht der Saldo des Monats. So siehst du sofort, in welchem Monat z.B. Versicherungen und GEZ zusammenkommen.
+Tab **Übersicht** → Umschalter **Monate**. Für die nächsten 12 Monate stehen hier Einnahmen (grün) und Ausgaben (rot) als Balken. Volle Balken sind sichere und wahrscheinliche Buchungen, der helle Zusatz sind unsichere. Rechts steht der Saldo des Monats. So siehst du sofort, in welchem Monat z.B. Versicherungen und GEZ zusammenkommen.
 
 **Sonderposten** sind gelb markiert und stehen als Etiketten unter dem Monat. Oben stellst du ein, was als Sonderposten zählt: standardmäßig alles, was nicht jeden Monat kommt. Du kannst aber auch z.B. „erst ab vierteljährlich“ wählen und einen Mindestbetrag setzen. Die Einstellung gilt für Monate, Zeitleiste und Kalender.
 
@@ -290,7 +295,7 @@ Einen Monat antippen klappt die einzelnen Buchungen auf. Ganz unten steht, welch
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/13-uebersicht.png" alt="Übersicht" width="260">
 
-Das Dashboard auf einen Blick: Kontostand, erwarteter Stand zum Monatsende (mit Gehaltsmonat: **vor dem nächsten Gehalt**, wenn alle Abbuchungen schon runter sind), Einnahmen und Ausgaben pro Monat, was pro Monat übrig bleibt und der tiefste Stand der nächsten 90 Tage. Darunter:
+Ganz oben **Kurz gesagt**: der Monat in ein paar Sätzen, z.B. „Du hast 312 € von 550 € Budget ausgegeben, 237 € weniger als bis heute geplant“, was bis zum Gehalt bleibt, welches Budget überzogen ist, was in den nächsten 10 Tagen abgebucht wird und die größte Abbuchung des Monats. Darunter die **Budgets diesen Monat** (siehe [Budgets und echte Ausgaben](#budgets-und-echte-ausgaben)) und die Kennzahlen: Einnahmen und Ausgaben pro Monat (mit festen Kosten und Budgets), was pro Monat übrig bleibt und der tiefste Stand der nächsten 90 Tage. Dann:
 
 - **Wohin das meiste Geld fließt:** Kreisdiagramm der Ausgaben nach Kategorie (die fünf größten, der Rest unter „Weitere“). Darunter steht, wie viel Prozent deines Einkommens das zusammen ist. Klappst du eine Kategorie auf, siehst du ihren Anteil an den Ausgaben und am Einkommen, z.B. „47 % deiner Ausgaben · 30 % deines Einkommens“.
 - **Fixkosten, Sonderposten und Budgets** im Verhältnis, pro Monat gemittelt.
@@ -310,19 +315,19 @@ Jeder Home-Assistant-Nutzer hat seine eigenen, privaten Posten und seinen eigene
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/11-haushalt.png" alt="Haushalt" width="260">
 
-Tab **Haushalt** → **+ Haushalt anlegen**, Namen vergeben und andere HA-Nutzer auswählen. Danach beim Bearbeiten eines Postens unter **Sichtbar für** den Haushalt wählen. Oben rechts wechselst du zwischen „Meine Posten“ und dem Haushalt. Der Haushalt hat einen eigenen Kontostand, z.B. für ein Gemeinschaftskonto. Ein Posten gehört immer zu genau einem Haushalt oder ist privat.
+Tab **Mehr** → **+ Haushalt anlegen**, Namen vergeben und andere HA-Nutzer auswählen. Danach beim Bearbeiten eines Postens unter **Sichtbar für** den Haushalt wählen. Oben rechts wechselst du zwischen „Meine Posten“ und dem Haushalt. Der Haushalt hat einen eigenen Kontostand, z.B. für ein Gemeinschaftskonto. Ein Posten gehört immer zu genau einem Haushalt oder ist privat.
 
 ## Sichern und umziehen
 
-Tab **Posten** → **Exportieren** speichert deine eigenen Posten als JSON-Datei (auf dem iPhone über das Teilen-Menü, „In Dateien sichern“). **Importieren** liest so eine Datei wieder ein, wahlweise zusätzlich zu den vorhandenen Posten (Doppelte werden übersprungen) oder als Ersatz. Importierte Posten sind zunächst privat.
+Tab **Mehr** → **Meine Posten exportieren** speichert deine eigenen Posten als JSON-Datei (auf dem iPhone über das Teilen-Menü, „In Dateien sichern“). **Importieren** liest so eine Datei wieder ein, wahlweise zusätzlich zu den vorhandenen Posten (Doppelte werden übersprungen) oder als Ersatz. Importierte Posten sind zunächst privat.
 
 ### Sicherungen und zurückspielen
 
-Tab **Haushalt** → **Sicherungen** (nur für HA-Admins): **Jetzt sichern** speichert alles, also Posten, Haushalte, Kontostände und die Umsätze der Statistik, für alle Nutzer. Automatisch gesichert wird außerdem vor jedem CSV-Import, vor jedem Zurückspielen und wenn ein Update das Format der gespeicherten Daten ändert. Ältere Sicherungen lassen sich auch nach einem Update zurückspielen. Die letzten 30 Sicherungen liegen als JSON in `/config/haushaltsbuch_backups` und sind damit auch in den normalen Home-Assistant-Backups enthalten. Jede Sicherung lässt sich **herunterladen** oder **zurückspielen**, und mit **Sicherungsdatei zurückspielen …** auch eine heruntergeladene Datei.
+Tab **Mehr** → **Sicherungen** (nur für HA-Admins): **Jetzt sichern** speichert alles, also Posten, Haushalte, Kontostände und die Umsätze der Statistik, für alle Nutzer. Automatisch gesichert wird außerdem vor jedem CSV-Import, vor jedem Zurückspielen und wenn ein Update das Format der gespeicherten Daten ändert. Ältere Sicherungen lassen sich auch nach einem Update zurückspielen. Die letzten 30 Sicherungen liegen als JSON in `/config/haushaltsbuch_backups` und sind damit auch in den normalen Home-Assistant-Backups enthalten. Jede Sicherung lässt sich **herunterladen** oder **zurückspielen**, und mit **Sicherungsdatei zurückspielen …** auch eine heruntergeladene Datei.
 
 ## Umsätze aus der Banking-App importieren (CSV)
 
-Tab **Posten** → **Importieren** nimmt neben der Export-Datei auch CSV-Dateien mit Umsätzen aus deiner Banking-App, auch mehrere auf einmal (eine pro Konto). Die Datei wird nur im Browser gelesen. Gespeichert wird erst, was du im Dialog übernimmst.
+Tab **Mehr** → **Importieren** (oder in der leeren Statistik **Umsätze importieren**) nimmt neben der Export-Datei auch CSV-Dateien mit Umsätzen aus deiner Banking-App, auch mehrere auf einmal (eine pro Konto). Die Datei wird nur im Browser gelesen. Gespeichert wird erst, was du im Dialog übernimmst.
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/16-csv-import.png" alt="Umsätze abgleichen" width="260">
 

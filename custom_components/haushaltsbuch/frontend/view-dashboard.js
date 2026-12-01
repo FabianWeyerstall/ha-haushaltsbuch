@@ -1,7 +1,7 @@
 /* Haushaltsbuch panel – Tab „Übersicht“: key figures, pie chart, splits, help bubbles.
  * Methods of the panel element, added to it in haushaltsbuch-panel.js. Plain ES module.
  */
-import { LANG, tr, fmtDate, certaintyLabel, FREQUENCY_PRESETS, esc, iso, today } from "./format.js";
+import { LANG, tr, fmtDate, certaintyLabel, FREQUENCY_PRESETS, shortDay, esc, iso, addDays, today } from "./format.js";
 import { presetOf, scheduleLabel, monthlyEquivalent } from "./schedule.js";
 
 export class DashboardView {
@@ -11,33 +11,81 @@ export class DashboardView {
     const items = this._scopeItems();
     const rows = this._summary || [];
     const days = this._trend?.days || [];
-    const b = this._scopeBalance();
-    const known = b.balance !== null && b.balance !== undefined;
     const itemsById = Object.fromEntries(this._state.items.map((i) => [i.id, i]));
     const active = items.filter((i) => !i.end_date || i.end_date >= iso(today()));
     const monthlyIn = active.filter((i) => i.direction === "income").reduce((a, i) => a + monthlyEquivalent(i), 0);
     const monthlyOut = active.filter((i) => i.direction === "expense").reduce((a, i) => a + monthlyEquivalent(i), 0);
+    // Budgets (groceries, fuel …) are where saving is possible; everything else is fixed.
+    const monthlyBudgets = active.filter((i) => i.direction === "expense" && i.schedule?.frequency === "budget").reduce((a, i) => a + monthlyEquivalent(i), 0);
     const free = monthlyIn - monthlyOut;
-    const monthEnd = iso(new Date(today().getFullYear(), today().getMonth() + 1, 0));
-    const endDay = [...days].reverse().find((d) => d.date <= monthEnd && d.balance_likely !== null);
-    const salary = this._salaryItem();
-    const todayIso = iso(today());
-    const payIndex = salary ? days.findIndex((d) => d.date > todayIso && d.entries.some((e) => e.item_id === salary.id && e.status !== "skipped")) : -1;
-    const beforePay = payIndex > 0 && days[payIndex - 1].balance_likely !== null ? days[payIndex - 1] : null;
     const lowest = days.filter((d) => d.balance_likely !== null).reduce((m, d) => (m && m.balance_likely <= d.balance_likely ? m : d), null);
     const tile = (label, value, sub = "", cls = "", help = "") =>
       `<div class="kpi"><div class="label">${label}${help ? this._help(help) : ""}</div><div class="kpi-value ${cls}">${value}</div>${sub ? `<div class="sub">${sub}</div>` : ""}</div>`;
     const kpis = `<div class="card"><div class="kpis">
-      ${tile(this._isHousehold() ? tr("Haushaltskonto", "Household account") : tr("Kontostand", "Balance"), known ? this._money(b.balance) : "—", known ? `${tr("Stand", "As of")} ${fmtDate(b.balance_date)}` : tr("noch nicht gesetzt", "not set yet"))}
-      ${salary
-        ? tile(tr("Vor dem nächsten Gehalt", "Before next payday"), beforePay ? this._money(beforePay.balance_likely) : "—", beforePay ? `${tr("erwarteter Kontostand am", "expected balance on")} ${fmtDate(beforePay.date)} · ${tr("vorsichtig", "cautious")}: ${this._money(beforePay.balance_sure)}` : "", beforePay && beforePay.balance_likely < 0 ? "neg" : "", tr(`Was am Tag vor dem nächsten Gehalt (${salary.name}) übrig ist, wenn alles wie erwartet kommt. Dann sind alle Abbuchungen des Monats schon runter.`, `What is left the day before the next salary (${salary.name}) if everything comes as expected. By then all of the month's debits have gone out.`))
-        : tile(tr("Erwartet zum Monatsende", "Expected at month end"), endDay ? this._money(endDay.balance_likely) : "—", endDay ? `${tr("vorsichtig", "cautious")}: ${this._money(endDay.balance_sure)}` : "", endDay && endDay.balance_likely < 0 ? "neg" : "", tr("Kontostand am letzten Tag dieses Monats, wenn alles wie erwartet kommt. Kommt dein Gehalt am Monatsende, markiere es im Posten als „Mein Monat beginnt mit dieser Einnahme“, dann steht hier der Stand vor dem nächsten Gehalt.", "Balance on the last day of this month if everything comes as expected. If your salary arrives at the month end, mark it as “My month starts with this income” to see the balance before the next payday here."))}
-      ${tile(tr("Einnahmen pro Monat", "Income per month"), this._money(monthlyIn), tr("regelmäßig, umgerechnet", "recurring, converted"), "pos", tr("Alle wiederkehrenden Einnahmen auf einen Monat umgerechnet. Einmalige wie ein Bonus zählen nicht.", "All recurring income converted to one month. One-offs such as a bonus are not included."))}
-      ${tile(tr("Ausgaben pro Monat", "Expenses per month"), this._money(monthlyOut), tr("inklusive Budgets und Jahresposten", "incl. budgets and yearly entries"), "neg", tr("Alle wiederkehrenden Ausgaben auf einen Monat umgerechnet, auch jährliche (geteilt durch 12) und Budgets.", "All recurring expenses converted to one month, yearly ones divided by 12, budgets included."))}
-      ${tile(tr("Bleibt pro Monat", "Left per month"), this._money(free, true), monthlyIn > 0 ? tr(`${Math.round((free / monthlyIn) * 100)} % der Einnahmen`, `${Math.round((free / monthlyIn) * 100)} % of income`) : "", free < 0 ? "neg" : "pos", tr("Einnahmen pro Monat minus Ausgaben pro Monat. So viel kannst du im Schnitt sparen.", "Income per month minus expenses per month: what you can save on average."))}
+      ${tile(tr("Einnahmen pro Monat", "Income per month"), this._money(monthlyIn, false, "kpi-in"), tr("regelmäßig, umgerechnet", "recurring, converted"), "pos", tr("Alle wiederkehrenden Einnahmen auf einen Monat umgerechnet. Einmalige wie ein Bonus zählen nicht.", "All recurring income converted to one month. One-offs such as a bonus are not included."))}
+      ${tile(tr("Ausgaben pro Monat", "Expenses per month"), this._money(monthlyOut, false, "kpi-out"), monthlyBudgets ? tr(`feste Kosten ${this._money(monthlyOut - monthlyBudgets)}, Budgets ${this._money(monthlyBudgets)}`, `fixed ${this._money(monthlyOut - monthlyBudgets)}, budgets ${this._money(monthlyBudgets)}`) : tr("inklusive Jahresposten", "incl. yearly entries"), "", tr("Alle wiederkehrenden Ausgaben auf einen Monat umgerechnet, auch jährliche (geteilt durch 12) und Budgets. Feste Kosten sind alles außer Budgets und kaum beeinflussbar; bei den Budgets (z. B. Lebensmittel, Tanken) kannst du am ehesten sparen. Aufs Jahr gerechnet: " + this._moneyText(monthlyOut * 12) + ".", "All recurring expenses converted to one month, yearly ones divided by 12, budgets included. Fixed costs are everything except budgets and hard to change; budgets (e.g. groceries, fuel) are where saving is easiest. Per year: " + this._moneyText(monthlyOut * 12) + "."))}
+      ${tile(tr("Bleibt pro Monat", "Left per month"), this._money(free, true, "kpi-free"), monthlyIn > 0 ? tr(`${Math.round((free / monthlyIn) * 100)} % der Einnahmen`, `${Math.round((free / monthlyIn) * 100)} % of income`) : "", free < 0 ? "neg" : "pos", tr("Einnahmen pro Monat minus Ausgaben pro Monat. So viel kannst du im Schnitt sparen.", "Income per month minus expenses per month: what you can save on average."))}
       ${tile(tr("Tiefster Stand (90 Tage)", "Lowest balance (90 days)"), lowest ? this._money(lowest.balance_likely) : "—", lowest ? fmtDate(lowest.date) : "", lowest && lowest.balance_likely < 0 ? "neg" : "", tr("Der niedrigste erwartete Kontostand in den nächsten 90 Tagen, meist kurz vor dem Gehalt.", "The lowest expected balance in the next 90 days, usually just before payday."))}
     </div></div>`;
-    return kpis + this._renderBudgetCard() + this._renderCategoryPie(rows, monthlyIn) + this._renderSpendSplit(rows, itemsById) + this._renderCertaintySplit(rows) + this._renderFrequencySplit(active) + this._renderTopItems(active) + this._renderUpcomingSpecials(rows, itemsById);
+    return this._renderRecap(rows, days) + this._renderBudgetCard() + kpis + this._renderCategoryPie(rows, monthlyIn) + this._renderSpendSplit(rows, itemsById) + this._renderCertaintySplit(rows) + this._renderFrequencySplit(active) + this._renderTopItems(active) + this._renderUpcomingSpecials(rows, itemsById);
+  }
+
+  /**
+   * „Kurz gesagt“: the state of the month in a few sentences, made from the
+   * figures the app already has (budgets, expected balance, next bookings).
+   */
+  _renderRecap(rows, days) {
+    const t = iso(today());
+    const sentences = [];
+    const points = [];
+    const budgets = this._budgets();
+    const planned = budgets.filter((i) => i.budget_status.budget > 0.005);
+    if (planned.length) {
+      const total = planned.reduce((a, i) => a + i.budget_status.budget, 0);
+      const spent = planned.reduce((a, i) => a + i.budget_status.spent, 0);
+      const pace = planned.reduce((a, i) => a + i.budget_status.planned_by_today, 0);
+      const diff = pace - spent;
+      const where = Math.abs(diff) < 1
+        ? tr("genau im Plan", "right on plan")
+        : diff > 0
+          ? tr(`<b class="pos">${this._money(diff)} weniger</b> als bis heute geplant`, `<b class="pos">${this._money(diff)} less</b> than planned by today`)
+          : tr(`<b class="neg">${this._money(-diff)} mehr</b> als bis heute geplant`, `<b class="neg">${this._money(-diff)} more</b> than planned by today`);
+      sentences.push(tr(`Du hast <b>${this._money(spent)}</b> von ${this._money(total)} Budget ausgegeben, ${where}.`, `You have spent <b>${this._money(spent)}</b> of ${this._money(total)} in budgets, ${where}.`));
+    }
+    const b = this._scopeBalance();
+    const salary = this._salaryItem();
+    const payIndex = salary ? days.findIndex((d) => d.date > t && d.entries.some((e) => e.item_id === salary.id && e.status !== "skipped")) : -1;
+    if (b.balance !== null && b.balance !== undefined && payIndex > 0 && days[payIndex - 1].balance_likely !== null) {
+      const left = days[payIndex - 1].balance_likely;
+      sentences.push(tr(`Bis zum Gehalt am ${shortDay(days[payIndex].date)} bleiben dir <b class="${left < 0 ? "neg" : ""}">${this._money(left)}</b>.`, `Until payday on ${shortDay(days[payIndex].date)} you have <b class="${left < 0 ? "neg" : ""}">${this._money(left)}</b> left.`));
+    } else if (b.balance !== null && b.balance !== undefined) {
+      const monthEnd = iso(new Date(today().getFullYear(), today().getMonth() + 1, 0));
+      const end = [...days].reverse().find((d) => d.date <= monthEnd && d.balance_likely !== null);
+      if (end) sentences.push(tr(`Am Monatsende erwartest du <b class="${end.balance_likely < 0 ? "neg" : ""}">${this._money(end.balance_likely)}</b> auf dem Konto.`, `At the end of the month you can expect <b class="${end.balance_likely < 0 ? "neg" : ""}">${this._money(end.balance_likely)}</b>.`));
+    }
+    const over = planned.filter((i) => i.budget_status.rest < -0.005);
+    if (over.length) points.push(tr(`Über dem Budget: ${over.map((i) => `${esc(i.name)} (${this._money(i.budget_status.spent)} von ${this._money(i.budget_status.budget)})`).join(", ")}`, `Over budget: ${over.map((i) => `${esc(i.name)} (${this._money(i.budget_status.spent)} of ${this._money(i.budget_status.budget)})`).join(", ")}`));
+    const soon = iso(addDays(today(), 10));
+    const next = days
+      .filter((d) => d.date >= t && d.date <= soon)
+      .flatMap((d) => d.entries)
+      .filter((e) => e.amount < 0 && !e.budget && e.status !== "skipped");
+    if (next.length) {
+      const sum = next.reduce((a, e) => a - e.amount, 0);
+      const names = next.slice(0, 3).map((e) => `${esc(e.name)} ${tr("am", "on")} ${shortDay(e.date)}`).join(", ");
+      points.push(tr(`Nächste 10 Tage: ${next.length === 1 ? "1 Abbuchung" : `${next.length} Abbuchungen`}, ${this._money(sum)} (${names}${next.length > 3 ? " …" : ""})`, `Next 10 days: ${next.length === 1 ? "1 debit" : `${next.length} debits`}, ${this._money(sum)} (${names}${next.length > 3 ? " …" : ""})`));
+    } else if (days.length) {
+      points.push(tr("In den nächsten 10 Tagen wird nichts abgebucht.", "Nothing is debited in the next 10 days."));
+    }
+    const month = rows[0];
+    const biggest = (month?.entries || []).filter((e) => e.amount < 0 && !e.budget && e.status !== "skipped").sort((a, b2) => a.amount - b2.amount)[0];
+    if (biggest) points.push(tr(`Größte Abbuchung diesen Monat: ${esc(biggest.name)}, ${this._money(-biggest.amount)} am ${shortDay(biggest.date)}`, `Largest debit this month: ${esc(biggest.name)}, ${this._money(-biggest.amount)} on ${shortDay(biggest.date)}`));
+    if (!sentences.length && !points.length) return "";
+    return `<div class="card recap">
+      <h3>${tr("Kurz gesagt", "In short")}${this._help(tr("Eine Zusammenfassung aus deinen Posten, Budgets und dem erwarteten Kontostand. Sie wird bei jedem Öffnen neu berechnet.", "A summary of your entries, budgets and expected balance, worked out every time you open this page."))}</h3>
+      ${sentences.map((x) => `<p>${x}</p>`).join("")}
+      ${points.length ? `<ul>${points.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}
+    </div>`;
   }
 
   _showHelp(el) {
@@ -156,7 +204,6 @@ export class DashboardView {
     const open = (p) => this._dashOpen === `cat:${p.key}`;
     return `<div class="card">
       <h3>${tr("Wohin das meiste Geld fließt", "Where most of the money goes")}${this._help(tr("Alle Ausgaben der nächsten 12 Monate nach Kategorie, geteilt durch 12. So siehst du, was ein durchschnittlicher Monat pro Kategorie kostet. Unsichere und ausgefallene Buchungen zählen nicht.", "All expenses of the next 12 months by category, divided by 12: what an average month costs per category. Uncertain and skipped bookings are left out."))}</h3>
-      <p class="hint">${tr("Durchschnitt pro Monat. Tippe auf eine Kategorie, um die Posten darin zu sehen.", "Average per month. Tap a category to see its entries.")}</p>
       <div class="pie-wrap">
         <div class="pie">
           <svg viewBox="0 0 160 160" width="180" height="180" role="img" aria-label="${esc(parts.map((p) => `${p.label} ${Math.round((p.value / total) * 100)} %`).join(", "))}">${slices.join("")}</svg>
@@ -204,8 +251,7 @@ export class DashboardView {
     }
     const total = sums.regular + sums.budget + sums.special;
     return `<div class="card">
-      <h3>${tr("Fixkosten, Sonderposten und Budgets", "Fixed costs, special entries and budgets")}</h3>
-      <p class="hint">${tr("Was ein durchschnittlicher Monat kostet, aufgeteilt nach Art der Ausgabe. Tippe auf eine Zeile für die Posten dahinter.", "What an average month costs, split by kind of expense. Tap a row to see the entries behind it.")}</p>
+      <h3>${tr("Fixkosten, Sonderposten und Budgets", "Fixed costs, special entries and budgets")}${this._help(tr("Was ein durchschnittlicher Monat kostet, aufgeteilt nach Art der Ausgabe. Tippe auf eine Zeile für die Posten dahinter.", "What an average month costs, split by kind of expense. Tap a row to see the entries behind it."))}</h3>
       ${this._splitBar(
         "spend",
         [
@@ -233,7 +279,7 @@ export class DashboardView {
     const total = sums.sicher + sums.wahrscheinlich + sums.unsicher;
     return `<div class="card">
       <h3>${tr("Wie sicher sind die Ausgaben?", "How certain are the expenses?")}${this._help(tr("Jede Buchung hat eine Sicherheitsstufe. Sie wird sicher, wenn du die letzten Buchungen pünktlich mit gleichem Betrag bestätigt hast. Unsicher heißt: schwankt stark, zuletzt ausgefallen oder läuft bald aus.", "Every booking has a certainty level. It becomes certain once the last bookings were confirmed on time with the same amount. Uncertain means it varies a lot, was skipped recently or ends soon."))}</h3>
-      <p class="hint">${tr(`Alle einzelnen Ausgaben der nächsten ${rows.length} Monate zusammen (ohne Budgets). Tippe auf eine Stufe, um zu sehen, welche Posten dazugehören.`, `All single expenses of the next ${rows.length} months together (without budgets). Tap a level to see which entries belong to it.`)}</p>
+      <p class="hint">${tr(`Alle Ausgaben der nächsten ${rows.length} Monate ohne Budgets.`, `All expenses of the next ${rows.length} months without budgets.`)}</p>
       ${this._splitBar(
         "cert",
         [
@@ -263,7 +309,6 @@ export class DashboardView {
     const total = list.reduce((a, [, g]) => a + g.value, 0);
     return `<div class="card">
       <h3>${tr("Was jeder Turnus pro Monat kostet", "What each schedule costs per month")}${this._help(tr("Jeder Posten wird auf einen Monat umgerechnet: eine jährliche Versicherung von 120 € zählt mit 10 € pro Monat, eine vierteljährliche Rechnung von 60 € mit 20 €. So lassen sich monatliche, jährliche und gleitende Posten vergleichen.", "Every entry is converted to one month: a yearly insurance of 120 counts as 10 per month, a quarterly bill of 60 as 20. That makes monthly, yearly and rolling entries comparable."))}</h3>
-      <p class="hint">${tr(`Deine Ausgaben gruppiert danach, wie oft sie kommen, umgerechnet auf einen Monat (zusammen ${this._moneyPlain(total)} pro Monat). Tippe auf eine Zeile für die Posten.`, `Your expenses grouped by how often they come, converted to one month (${this._moneyPlain(total)} per month in total). Tap a row for the entries.`)}</p>
       ${list
         .map(([key, g]) => {
           const open = this._dashOpen === `freq:${key}`;
@@ -289,7 +334,6 @@ export class DashboardView {
     const max = list[0][1];
     return `<div class="card">
       <h3>${tr("Größte Ausgaben", "Largest expenses")}${this._help(tr("Die Posten mit dem höchsten Betrag pro Monat, umgerechnet wie oben. Antippen öffnet den Posten.", "The entries with the highest amount per month, converted as above. Tap to open the entry."))}</h3>
-      <p class="hint">${tr("Die acht Posten, die pro Monat umgerechnet am meisten kosten.", "The eight entries that cost the most per month.")}</p>
       ${list
         .map(
           ([i, v]) => `<div class="cat-row clickable" data-action="edit-item" data-item="${esc(i.id)}">
@@ -312,7 +356,7 @@ export class DashboardView {
     const sum = list.reduce((a, e) => a + e.amount, 0);
     return `<div class="card">
       <div class="row-between"><h3>${tr("Sonderposten der nächsten 3 Monate", "Special entries in the next 3 months")}${this._help(tr("Buchungen, die nicht jeden Monat kommen und deshalb auffallen, z.B. Jahresbeiträge oder ein Bonus. Was als Sonderposten zählt, stellst du im Tab Monate ein.", "Bookings that don't come every month and therefore stand out, e.g. yearly fees or a bonus. What counts as special is set in the Months tab."))}</h3><b class="${sum < 0 ? "neg" : "pos"}">${this._money(sum, true)}</b></div>
-      ${list.map((e) => `<div class="pending-date">${this._dateLabel(e.date)}</div>${this._renderEntry({ owner_name: "", ...e }, { special: itemsById[e.item_id] })}`).join("")}
+      ${list.map((e) => this._renderEntry({ owner_name: "", ...e }, { special: itemsById[e.item_id], withDate: true })).join("")}
     </div>`;
   }
 }

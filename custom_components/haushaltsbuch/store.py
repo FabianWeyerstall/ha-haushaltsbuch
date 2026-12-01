@@ -84,6 +84,8 @@ class Book:
         self.data = data or empty_data()
         for key, value in empty_data().items():
             self.data.setdefault(key, value)
+        # The last deleted item per user, in memory only, for "undo".
+        self._trash: dict[str, dict[str, Any]] = {}
 
     # ---------------------------------------------------------------- users
     def user(self, user_id: str) -> dict[str, Any]:
@@ -249,10 +251,40 @@ class Book:
         return item_id
 
     def delete_item(self, user_id: str, item_id: str) -> None:
+        """Delete an item; it stays restorable (undo) until the next delete or restart.
+
+        Budget moves to or from the item are taken out of the other budgets too,
+        so no money is left pointing at a budget that no longer exists.
+        """
         item = self.data["items"].get(item_id)
         if item is None or item["owner"] != user_id:
             raise AccessError("item")
+        partners = []
+        for other in self.data["items"].values():
+            moves = other.get("budget_moves") or []
+            kept = [m for m in moves if m.get("other") != item_id]
+            if len(kept) != len(moves):
+                partners.append((other["id"], [m for m in moves if m.get("other") == item_id]))
+                other["budget_moves"] = kept
         del self.data["items"][item_id]
+        self._trash[user_id] = {"item": item, "partners": partners}
+
+    def restore_item(self, user_id: str, item_id: str) -> None:
+        """Undo the last delete of this user, when it was this item."""
+        trash = self._trash.get(user_id)
+        if not trash or trash["item"]["id"] != item_id or item_id in self.data["items"]:
+            raise ValidationError("nothing_to_restore")
+        item = trash["item"]
+        if item.get("household_id") and item["household_id"] not in self.data["households"]:
+            item["household_id"] = None
+        self.data["items"][item_id] = item
+        for other_id, moves in trash["partners"]:
+            other = self.data["items"].get(other_id)
+            if other is not None:
+                other["budget_moves"] = sorted(
+                    (other.get("budget_moves") or []) + moves, key=lambda m: (m["date"], m["id"])
+                )
+        del self._trash[user_id]
 
     def confirm(
         self,
@@ -483,6 +515,51 @@ class Book:
         if len(after) == len(before):
             raise ValidationError("spending")
         item["spendings"] = after
+
+    def move_budget(
+        self, user_id: str, from_id: str, to_id: str, amount: Any, moved_on: str
+    ) -> str:
+        """Move money between two budgets for the month (period) of ``moved_on``.
+
+        Used to cover a budget that has gone over with what is left in another.
+        Both budgets get a matching entry, so the move is visible in both and
+        can be taken back as a whole.
+        """
+        if from_id == to_id:
+            raise ValidationError("budget")
+        source = self.data["items"].get(from_id)
+        target = self.data["items"].get(to_id)
+        for item in (source, target):
+            if item is None or not self.can_see(user_id, item):
+                raise AccessError("item")
+            if (item.get("schedule") or {}).get("frequency") != "budget":
+                raise ValidationError("not_a_budget")
+        _check_date(moved_on, "date")
+        try:
+            value = round(abs(float(amount)), 2)
+        except (TypeError, ValueError) as err:
+            raise ValidationError("amount") from err
+        if not 0 < value < 1_000_000:
+            raise ValidationError("amount")
+        move_id = uuid4().hex[:12]
+        for item, signed, other in ((source, -value, to_id), (target, value, from_id)):
+            moves = list(item.get("budget_moves") or [])
+            moves.append({"id": move_id, "date": moved_on, "amount": signed, "other": other, "by": user_id})
+            moves.sort(key=lambda m: (m["date"], m["id"]))
+            item["budget_moves"] = moves[-200:]
+        return move_id
+
+    def delete_budget_move(self, user_id: str, item_id: str, move_id: str) -> None:
+        """Take a budget move back, in both budgets."""
+        item = self.data["items"].get(item_id)
+        if item is None or not self.can_see(user_id, item):
+            raise AccessError("item")
+        move = next((m for m in item.get("budget_moves") or [] if m.get("id") == move_id), None)
+        if move is None:
+            raise ValidationError("budget_move")
+        for target in (item, self.data["items"].get(move.get("other") or "")):
+            if target is not None:
+                target["budget_moves"] = [m for m in target.get("budget_moves") or [] if m.get("id") != move_id]
 
     def find_budget(self, user_id: str | None, name: str) -> dict[str, Any]:
         """A budget by id or name (ignoring case), among the user's visible items."""

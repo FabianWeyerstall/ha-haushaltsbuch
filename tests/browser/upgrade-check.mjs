@@ -54,7 +54,7 @@ await page.waitForTimeout(2000);
 const text = () => panel.evaluate((el) => [...el.shadowRoot.children].map((c) => c.innerText || "").join("\n"));
 async function step(name, view, expect) {
   try {
-    await panel.locator(`button.tab[data-view="${view}"]`).first().click({ timeout: 10000 });
+    await panel.locator(`[data-action="view"][data-view="${view}"]`).first().click({ timeout: 10000 });
     await page.waitForTimeout(700);
     const shown = await text();
     const missing = expect.filter((e) => !shown.includes(e));
@@ -64,9 +64,10 @@ async function step(name, view, expect) {
   }
 }
 await step("Zeitleiste", "timeline", ["Strom"]);
-await step("Posten", "items", ["Gehalt", "Strom", "GEZ", "Friseur", "Lebensmittel", "Ohne Budgets"]);
-await step("Übersicht", "dashboard", ["Lebensmittel"]);
-await step("Haushalt", "households", ["Familie", "Sicherungen"]);
+await step("Posten", "items", ["Gehalt", "Strom", "GEZ", "Friseur", "Lebensmittel", "feste Kosten"]);
+await step("Übersicht", "dashboard", ["Lebensmittel", "Kurz gesagt"]);
+await step("Monate", "months", ["Monatsübersicht"]);
+await step("Mehr", "households", ["Familie", "Sicherungen"]);
 await step("Statistik", "stats", []);
 await browser.close();
 

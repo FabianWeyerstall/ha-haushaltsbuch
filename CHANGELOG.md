@@ -6,6 +6,39 @@ Ob nach einem Update ein Neustart von Home Assistant nötig ist, steht in den
 Release-Notes auf GitHub und in HACS. Der Hinweis wird beim Veröffentlichen
 automatisch aus den geänderten Dateien ermittelt (siehe `scripts/release_notes.py`).
 
+## 1.2.0 – 2026-12-01
+
+Die ruhigere Optik aus 1.2.0rc1 (Einzelheiten darunter), dazu:
+
+### Neu
+- **Hauptzahlen zählen hoch**: Beim ersten Öffnen zählen die großen Zahlen (frei bis zum Gehalt, Kontostand, Budgets, Übersicht, Statistik) kurz von 0 auf ihren Wert. Jede Zahl nur einmal pro Öffnen; bei „Bewegung reduzieren“ im System stehen sie sofort da.
+
+### Behoben
+- Der Budget-Stand rechnet mit dem Datum der Zeitzone von Home Assistant statt der Systemzeit. Kurz nach Mitternacht konnte eine neue Ausgabe sonst im falschen Monat landen.
+
+## 1.2.0rc1 – 2026-12-01
+
+Beta. Die App wirkt ruhiger und aufgeräumter, mit ein paar neuen Abkürzungen.
+
+### Geändert
+- **Vier Tabs plus „Mehr“** statt sieben: Zeitleiste (mit Umschalter Liste/Kalender), Posten, Übersicht (mit Umschalter Überblick/Monate), Statistik. Unter **Mehr** liegen Importieren/Exportieren, Haushalte und Sicherungen. Auf dem iPhone passt die Leiste ohne Wischen.
+- **Zeitleiste oben**: eine große Zahl, was bis zum nächsten Gehalt (ohne Gehaltsmonat: bis Monatsende) frei ist. Darunter zwei kleine Kacheln: Kontostand (antippen zum Ändern) und alle Budgets des Monats zusammen mit Balken.
+- **Kompaktere Zeilen**: Sicherheit als farbiger Punkt mit Legende unter der Liste statt Etikett in jeder Zeile, Ausgaben in normaler Schrift, nur Einnahmen grün, Symbole in Kästchen in der Farbe ihrer Kategorie. Sonderposten mit ★ hinter dem Namen.
+- **Budget-Anteile in der Zeitleiste** bleiben sichtbar, jetzt als schlanke graue Zeile („Lebensmittel-Budget, 7 Tage“).
+- **Zu bestätigen**: ✓ und ✕ direkt in der Zeile statt zwei Knöpfen darunter, „Alle … gebucht“ oben rechts.
+- **Weniger Erklärtext**: Die meisten Erklärungen stehen jetzt im ⓘ neben der Überschrift.
+- **Posten**: eine Liste mit Kategorie-Überschriften. Oben eine Zeile mit Ausgaben pro Monat, festen Kosten und Budgets; die übrigen Zahlen stehen nur noch in der Übersicht.
+- Karten mit dünnem Rand statt Schatten.
+- Die Budget-Karte steht in der Übersicht; in der Zeitleiste führt die Budget-Kachel dorthin.
+
+### Neu
+- **Kurz gesagt** oben in der Übersicht: der Monat in ein paar Sätzen (Budget im Plan oder drüber, was bis zum Gehalt bleibt, überzogene Budgets, Abbuchungen der nächsten 10 Tage, größte Abbuchung).
+- **Budget ausgleichen**: Ist ein Budget überzogen, steht darunter z.B. „Ausgleichen mit 22 € aus Lebensmittel“. Ein Tipp verschiebt das Geld für diesen Monat; die Umbuchung steht in beiden Budgets und lässt sich mit ✕ zurücknehmen.
+- **„+“-Knopf** unten rechts auf Zeitleiste, Posten und Übersicht: Ausgabe erfassen oder neuer Posten.
+- **Rückgängig** statt Nachfrage: Nach dem Löschen eines Postens oder einer Ausgabe steht unten kurz „Rückgängig“.
+- Leere Statistik mit Knopf **Umsätze importieren**.
+- Browser-Test: dunkles Design per `COLOR_SCHEME=dark`; Doku-Bilder der Haupt-Tabs entstehen jetzt mit `doc-shots.mjs`.
+
 ## 1.1.1 – 2026-11-10
 
 ### Behoben
