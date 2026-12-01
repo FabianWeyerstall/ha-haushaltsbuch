@@ -443,3 +443,20 @@ def test_zero_budget_counts_only_entered_spendings():
     assert rows[0]["expense"] == 45.0 and rows[1]["expense"] == 0.0
     assert rows[0]["entries"][0]["budget_total"] == 0.0 and rows[0]["entries"][0]["budget_spent"] == 45.0
     assert all(e["amount"] for r in rows for e in r["entries"])
+
+
+def test_budget_moves_change_the_budget_of_their_month_only():
+    from custom_components.haushaltsbuch.engine import budget_amounts, budget_status
+    b = _budget(
+        spendings=[{"id": "a", "date": "2026-11-05", "amount": 100.0}],
+        budget_moves=[{"id": "m", "date": "2026-11-12", "amount": -22.0, "other": "x"}],
+    )
+    today = date(2026, 11, 12)
+    status = budget_status(b, today)
+    assert status["budget"] == 578.0 and status["rest"] == 478.0 and len(status["moves"]) == 1
+    amounts = budget_amounts(b, date(2026, 11, 1), date(2026, 11, 30), today)
+    assert round(sum(amounts.values()), 2) == 578.0
+    assert budget_status(b, date(2026, 12, 2))["budget"] == 600.0
+    # Money moved in makes room in an overspent budget; it never goes below zero.
+    b["budget_moves"] = [{"id": "m", "date": "2026-11-12", "amount": -900.0, "other": "x"}]
+    assert budget_status(b, today)["budget"] == 0.0

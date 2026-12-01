@@ -1,4 +1,4 @@
-// Screenshots for the README (docs/images): CSV import and statistics.
+// Screenshots for the README (docs/images): the main tabs, CSV import and statistics.
 // Runs against a fresh Home Assistant started by run.sh:
 //   SCRIPT=doc-shots.mjs SHOTS=docs/images DOC_LANG=de tests/browser/run.sh
 //   SCRIPT=doc-shots.mjs SHOTS=docs/images/en DOC_LANG=en tests/browser/run.sh
@@ -14,8 +14,8 @@ const SAMPLE = new URL("../panel/fixtures/outbank-ein-konto.csv", import.meta.ur
 const CLIENT = `${HA}/`;
 const de = LANG === "de";
 const NAMES = de
-  ? { csv: "16-csv-import.png", stats: "17-statistik.png", insights: "18-auswertungen.png" }
-  : { csv: "16-csv-import.png", stats: "17-statistics.png", insights: "18-insights.png" };
+  ? { timeline: "01-zeitleiste.png", days: "03-zeitleiste-tage.png", calendar: "06-kalender.png", items: "07-posten.png", months: "10-monate.png", more: "11-haushalt.png", incognito: "12-inkognito.png", overview: "13-uebersicht.png", budget: "15-budget.png", csv: "16-csv-import.png", stats: "17-statistik.png", insights: "18-auswertungen.png" }
+  : { timeline: "01-timeline.png", days: "03-timeline-days.png", calendar: "06-calendar.png", items: "07-entries.png", months: "10-months.png", more: "11-household.png", incognito: "12-incognito.png", overview: "13-overview.png", budget: "15-budget.png", csv: "16-csv-import.png", stats: "17-statistics.png", insights: "18-insights.png" };
 
 async function api(path, body, token) {
   const res = await fetch(`${HA}${path}`, {
@@ -55,15 +55,52 @@ await page.evaluate(async (de) => {
   await save({ name: de ? "Miete" : "Rent", direction: "expense", amount: 850, category: de ? "Wohnen" : "Housing", icon: "mdi:home", start_date: d(-30), schedule: { frequency: "monthly", interval: 1 }, certainty: "sicher" });
   await save({ name: "GEZ", direction: "expense", amount: 55.08, category: de ? "Rundfunk" : "Broadcasting", icon: "mdi:radio-tower", start_date: d(15), schedule: { frequency: "monthly", interval: 3 }, certainty: "sicher" });
   await save({ name: de ? "Lebensmittel" : "Groceries", direction: "expense", amount: 400, category: de ? "Lebensmittel" : "Groceries", icon: "mdi:cart", start_date: d(-60), schedule: { frequency: "budget" } });
-  await hass.callWS({ type: "haushaltsbuch/balance", scope: "me", balance: 1500 });
+  await save({ name: "Internet", direction: "expense", amount: 39.99, category: de ? "Internet & Telefon" : "Internet & phone", icon: "mdi:router-wireless", start_date: d(6), schedule: { frequency: "monthly", interval: 1 }, certainty: "sicher" });
+  await save({ name: de ? "Handy" : "Mobile", direction: "expense", amount: 25, category: de ? "Internet & Telefon" : "Internet & phone", icon: "mdi:cellphone", start_date: d(-9), schedule: { frequency: "monthly", interval: 1 } });
+  await save({ name: de ? "Räderwechsel" : "Tyre change", direction: "expense", amount: 60, category: "Auto", icon: "mdi:tire", start_date: d(19), schedule: { frequency: "monthly", interval: 6 }, certainty: "unsicher" });
+  await save({ name: de ? "Essen gehen" : "Eating out", direction: "expense", amount: 150, category: de ? "Freizeit" : "Leisure", icon: "mdi:silverware-fork-knife", start_date: d(-60), schedule: { frequency: "budget" } });
+  await hass.callWS({ type: "haushaltsbuch/balance", scope: "me", balance: 2450.3 });
+  const st = await hass.callWS({ type: "haushaltsbuch/state" });
+  const id = (name) => st.items.find((i) => i.name === name).id;
+  const start = st.items.find((i) => i.schedule.frequency === "budget").budget_status.start;
+  const spend = (name, amount, note) => hass.callWS({ type: "haushaltsbuch/spending/add", item_id: id(name), date: start, amount, note });
+  await spend(de ? "Lebensmittel" : "Groceries", 86.4, de ? "Wocheneinkauf" : "Weekly shop");
+  await spend(de ? "Lebensmittel" : "Groceries", 54.2, de ? "Markt" : "Market");
+  await spend(de ? "Essen gehen" : "Eating out", 172, de ? "Geburtstag" : "Birthday");
 }, de);
 await page.reload();
 await panel.waitFor();
 await page.waitForTimeout(2000);
 
 const click = (selector) => panel.locator(selector).first().click({ timeout: 10000 });
-const tab = (view) => click(`button.tab[data-view="${view}"]`);
+const tab = (view) => click(`[data-action="view"][data-view="${view}"]`);
 const shot = async (name) => { await page.waitForTimeout(800); await page.screenshot({ path: `${SHOTS}/${name}` }); console.log(`ok   ${SHOTS}/${name}`); };
+
+const top = () => panel.locator(".toolbar").evaluate((el) => el.scrollIntoView({ block: "start" }));
+await tab("timeline");
+await top();
+await shot(NAMES.timeline);
+await panel.locator(".day").nth(1).evaluate((el) => el.scrollIntoView({ block: "start" }));
+await shot(NAMES.days);
+await click('[data-action="incognito"]');
+await top();
+await shot(NAMES.incognito);
+await click('[data-action="incognito"]');
+await tab("calendar");
+await top();
+await shot(NAMES.calendar);
+await tab("items");
+await shot(NAMES.items);
+await tab("dashboard");
+await top();
+await shot(NAMES.overview);
+await panel.locator(".card.budgets").evaluate((el) => el.scrollIntoView({ block: "start" }));
+await shot(NAMES.budget);
+await tab("months");
+await top();
+await shot(NAMES.months);
+await tab("households");
+await shot(NAMES.more);
 
 await tab("items");
 await panel.locator('input[data-change="import-file"]').setInputFiles(SAMPLE);

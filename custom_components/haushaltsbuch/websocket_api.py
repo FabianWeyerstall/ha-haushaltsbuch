@@ -13,6 +13,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_CATEGORIES, DEFAULT_CATEGORIES_EN, DOMAIN, TEMPLATES, TEMPLATES_EN
 from .engine import (
@@ -55,6 +56,9 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_add_spending,
         ws_update_spending,
         ws_delete_spending,
+        ws_move_budget,
+        ws_delete_budget_move,
+        ws_restore_item,
         ws_bank_history,
         ws_bank_sync,
         ws_ledger_rows,
@@ -130,7 +134,7 @@ async def ws_state(hass, connection, msg, data):
     user_id = connection.user.id
     book = data.book
     names = await _user_names(hass)
-    today = date.today()
+    today = dt_util.now().date()
     active_users = [
         {"id": user.id, "name": user.name or user.id}
         for user in await hass.auth.async_get_users()
@@ -198,7 +202,7 @@ async def ws_forecast(hass, connection, msg, data):
         raise ValidationError("range")
     items, balance, balance_date = _scope_items(data, connection.user.id, msg["scope"])
     names = await _user_names(hass)
-    today = date.today()
+    today = dt_util.now().date()
     finder = _finder(data, connection.user.id, items, min(today, start), max(1, (end - today).days // 28 + 1))
     days = [
         day.as_dict()
@@ -223,8 +227,8 @@ async def ws_summary(hass, connection, msg, data):
     user_id = connection.user.id
     items, _, _ = _scope_items(data, user_id, msg["scope"])
     salary = (data.book.user(user_id).get("settings") or {}).get("salary_item_id")
-    periods = salary_periods(items, salary, date.today(), msg["months"])
-    today = date.today()
+    periods = salary_periods(items, salary, dt_util.now().date(), msg["months"])
+    today = dt_util.now().date()
     finder = _finder(data, user_id, items, today, msg["months"])
     return (month_summaries(items, today, msg["months"], periods, today, finder), False)
 
@@ -248,6 +252,16 @@ async def ws_save_item(hass, connection, msg, data):
 @_handler
 async def ws_delete_item(hass, connection, msg, data):
     data.book.delete_item(connection.user.id, msg["item_id"])
+    return (None, True)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/item/restore", vol.Required("item_id"): str}
+)
+@websocket_api.async_response
+@_handler
+async def ws_restore_item(hass, connection, msg, data):
+    data.book.restore_item(connection.user.id, msg["item_id"])
     return (None, True)
 
 
@@ -304,7 +318,7 @@ async def ws_plan(hass, connection, msg, data):
 @websocket_api.async_response
 @_handler
 async def ws_set_balance(hass, connection, msg, data):
-    balance_date = msg.get("balance_date") or date.today().isoformat()
+    balance_date = msg.get("balance_date") or dt_util.now().date().isoformat()
     if msg["scope"] == SCOPE_ME:
         data.book.set_user_balance(connection.user.id, msg["balance"], balance_date)
     else:
@@ -578,4 +592,36 @@ async def ws_update_spending(hass, connection, msg, data):
 @_handler
 async def ws_delete_spending(hass, connection, msg, data):
     data.book.delete_spending(connection.user.id, msg["item_id"], msg["spending_id"])
+    return (None, True)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/budget/move",
+        vol.Required("from_id"): str,
+        vol.Required("to_id"): str,
+        vol.Required("amount"): vol.Coerce(float),
+        vol.Required("date"): str,
+    }
+)
+@websocket_api.async_response
+@_handler
+async def ws_move_budget(hass, connection, msg, data):
+    move_id = data.book.move_budget(
+        connection.user.id, msg["from_id"], msg["to_id"], msg["amount"], msg["date"]
+    )
+    return ({"id": move_id}, True)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/budget/move_delete",
+        vol.Required("item_id"): str,
+        vol.Required("move_id"): str,
+    }
+)
+@websocket_api.async_response
+@_handler
+async def ws_delete_budget_move(hass, connection, msg, data):
+    data.book.delete_budget_move(connection.user.id, msg["item_id"], msg["move_id"])
     return (None, True)

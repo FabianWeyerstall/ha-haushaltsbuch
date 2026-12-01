@@ -1,4 +1,4 @@
-/* Haushaltsbuch panel – Tab „Haushalt“: households, balances, backups.
+/* Haushaltsbuch panel – Tab „Mehr“: export/import, households, balances, backups.
  * Methods of the panel element, added to it in haushaltsbuch-panel.js. Plain ES module.
  */
 import { tr, DATE_LOCALE, esc, iso, today } from "./format.js";
@@ -7,11 +7,19 @@ export class HouseholdsView {
   _renderHouseholds() {
     const hs = this._state.households;
     return `<div class="card">
-      <div class="row-between">
-        <h3>${tr("Haushaltsbücher", "Households")}</h3>
-        <button data-action="new-household">+ ${tr("Haushalt anlegen", "Add household")}</button>
+      <h3>${tr("Importieren und Exportieren", "Import and export")}${this._help(tr("Importieren nimmt eine Export-Datei des Haushaltsbuchs oder Umsätze aus deiner Banking-App (CSV jeder Bank, Outbank, CAMT.053). Aus den Umsätzen schlägt das Haushaltsbuch wiederkehrende Abbuchungen vor und füllt die Statistik. Exportieren speichert deine eigenen Posten als Datei.", "Import takes a Household Budget export file or transactions from your banking app (CSV from any bank, Outbank, CAMT.053). From transactions, recurring payments are suggested and the statistics are filled. Export saves your own entries as a file."))}</h3>
+      <p class="hint">${tr("Umsätze aus der Banking-App oder eine Export-Datei.", "Transactions from your banking app or an export file.")}</p>
+      <div class="row-actions">
+        <button class="small" data-action="import">${tr("Importieren", "Import")} …</button>
+        <button class="secondary small" data-action="export">${tr("Meine Posten exportieren", "Export my entries")}</button>
       </div>
-      <p class="hint">${tr("In einem Haushaltsbuch siehst du die Posten aller Mitglieder zusammen. Deine Posten bleiben privat, bis du sie beim Bearbeiten einem Haushalt zuordnest.", "A household shows the entries of all its members together. Your entries stay private until you assign them to a household while editing.")}</p>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3>${tr("Haushaltsbücher", "Households")}${this._help(tr("In einem Haushaltsbuch siehst du die Posten aller Mitglieder zusammen. Deine Posten bleiben privat, bis du sie beim Bearbeiten einem Haushalt zuordnest. Oben rechts wechselst du zwischen „Meine Posten“ und einem Haushalt.", "A household shows the entries of all its members together. Your entries stay private until you assign them to a household while editing. Switch between “My entries” and a household at the top right."))}</h3>
+        <button class="small" data-action="new-household">+ ${tr("Haushalt anlegen", "Add household")}</button>
+      </div>
+      ${hs.length ? "" : `<p class="hint">${tr("Noch kein Haushaltsbuch.", "No household yet.")}</p>`}
     </div>
     ${hs.length ? hs
       .map(
@@ -29,7 +37,7 @@ export class HouseholdsView {
           </label>
         </div>`
       )
-      .join("") : `<div class="card empty">${tr("Noch kein Haushaltsbuch.", "No household yet.")}</div>`}
+      .join("") : ""}
     ${this._state.user.is_admin ? this._renderBackups() : ""}`;
   }
 
@@ -47,11 +55,11 @@ export class HouseholdsView {
       return `${d.toLocaleDateString(DATE_LOCALE, { day: "2-digit", month: "2-digit", year: "numeric" })}, ${d.toLocaleTimeString(DATE_LOCALE, { hour: "2-digit", minute: "2-digit" })}`;
     };
     return `<div class="card">
-      <div class="row-between">
-        <h3>${tr("Sicherungen", "Backups")}</h3>
-        <button data-action="backup-create">${tr("Jetzt sichern", "Back up now")}</button>
+      <div class="card-head">
+        <h3>${tr("Sicherungen", "Backups")}${this._help(tr(`Sichert alles: Posten, Haushalte, Kontostände und die Umsätze der Statistik, für alle Nutzer. Automatisch vor jedem CSV-Import, vor jedem Wiederherstellen und wenn ein Update das Datenformat ändert. Die letzten 30 liegen in ${this._backups?.folder || "/config/haushaltsbuch_backups"} und sind auch in den normalen Home-Assistant-Backups enthalten.`, `Backs up everything: entries, households, balances and the statistics transactions, for all users. Automatically before every CSV import, every restore and whenever an update changes the data layout. The last 30 are kept in ${this._backups?.folder || "/config/haushaltsbuch_backups"} and are part of normal Home Assistant backups too.`))}</h3>
+        <button class="small" data-action="backup-create">${tr("Jetzt sichern", "Back up now")}</button>
       </div>
-      <p class="hint">${tr(`Sichert alles: Posten, Haushalte, Kontostände und die Umsätze der Statistik, für alle Nutzer. Automatisch vor jedem CSV-Import, vor jedem Wiederherstellen und wenn ein Update das Datenformat ändert. Die letzten 30 liegen in <code>${esc(this._backups?.folder || "/config/haushaltsbuch_backups")}</code> und sind auch in den normalen Home-Assistant-Backups enthalten.`, `Backs up everything: entries, households, balances and the statistics transactions, for all users. Automatically before every CSV import, every restore and whenever an update changes the data layout. The last 30 are kept in <code>${esc(this._backups?.folder || "/config/haushaltsbuch_backups")}</code> and are part of normal Home Assistant backups too.`)}</p>
+      <p class="hint">${tr("Alles, für alle Nutzer. Automatisch vor Importen und Updates. Nur Admins sehen das.", "Everything, for all users. Automatically before imports and updates. Only admins see this.")}</p>
       ${list.length ? `<div class="backup-list">${list
         .map((b) => `<div class="backup-row">
           <div class="entry-main">

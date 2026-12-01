@@ -24,19 +24,17 @@ export class Budgets {
     return gaps;
   }
 
+  // Slim grey line under a day: budget money taken off since the day before.
   _renderBudgetRow(g) {
     if (!g) return "";
     const budgets = this._scopeItems().filter((i) => i.schedule?.frequency === "budget" && i.start_date <= g.to && (!i.end_date || i.end_date >= g.from));
     const names = budgets.map((i) => i.name).join(", ");
-    const span = g.n === 1 ? tr("1 Tag", "1 day") : tr(`${g.n} Tage, ${shortDay(g.from)}–${shortDay(g.to)}`, `${g.n} days, ${shortDay(g.from)}–${shortDay(g.to)}`);
+    const span = g.n === 1 ? tr("1 Tag", "1 day") : tr(`${g.n} Tage`, `${g.n} days`);
     const one = budgets.length === 1 ? budgets[0] : null;
-    return `<div class="entry budget-row" ${one ? `data-action="edit-item" data-item="${esc(one.id)}"` : ""}>
-      <div class="entry-icon">${this._icon(one?.icon || "mdi:wallet-outline")}</div>
-      <div class="entry-main">
-        <div class="entry-name">${tr("Budget", "Budget")}${names ? `: ${esc(names)}` : ""}</div>
-        <div class="entry-meta">${span} <span class="chip budget">Budget</span>${this._help(tr("Budgets wie Lebensmittel haben keine festen Termine. Die App zieht jeden Tag ein Stück vom erwarteten Kontostand ab: Was vom Budget noch übrig ist, verteilt auf die restlichen Tage des Monats. Trägst du Ausgaben ein, zählen für vergangene Tage die echten Beträge. Hier steht, wie viel seit dem letzten Tag in der Liste abgezogen wurde.", "Budgets such as groceries have no fixed dates. The app takes a little off the expected balance every day: what is left of the budget, spread over the remaining days of the month. Once you enter spendings, past days count the real amounts. This row shows how much was taken off since the previous day in the list."))}</div>
-      </div>
-      <div class="entry-amount ${g.sum < 0 ? "neg" : "pos"}">${this._money(g.sum, true)}</div>
+    const title = `${g.n === 1 ? shortDay(g.to) : `${shortDay(g.from)}–${shortDay(g.to)}`}${names ? `: ${names}` : ""}`;
+    return `<div class="budget-row" ${one ? `data-action="edit-item" data-item="${esc(one.id)}" role="button" tabindex="0"` : ""} title="${esc(title)}">
+      <span>${one ? tr(`${esc(one.name)}-Budget`, `${esc(one.name)} budget`) : tr("Budgets", "Budgets")}, ${span}</span>
+      <span class="money-cell">${this._money(g.sum, true)}</span>
     </div>`;
   }
 
@@ -55,12 +53,33 @@ export class Budgets {
     const s0 = budgets[0].budget_status;
     const period = this._salaryItem() ? ` <small class="period">${shortDay(s0.start)}–${shortDay(s0.end)}</small>` : "";
     return `<div class="card budgets">
-      <div class="row-between">
-        <h3>${tr("Budgets diesen Monat", "Budgets this month")}${period}${this._help(tr("Trag hier ein, was du wirklich ausgibst. Der Balken zeigt, wie viel vom Budget weg ist, der Strich, wie viel bis heute gleichmäßig verteilt dran wäre. Orange heißt: schneller ausgegeben als geplant. Rot heißt: Budget überzogen. Was am Monatsende übrig ist, verfällt, der neue Monat startet wieder mit dem vollen Budget. Ein Budget mit 0 € ist ein Sammeltopf, z.B. für Ungeplantes: Dort zählt nur, was du einträgst.", "Enter what you really spend. The bar shows how much of the budget is gone, the line how much would be due by today if spread evenly. Orange means faster than planned, red means over budget. Whatever is left at the end of the month expires; the next month starts with the full budget again. A budget of 0 is a pot, e.g. for unplanned purchases: only what you enter counts."))}</h3>
-        <button class="small" data-action="spending-new">+ ${tr("Ausgabe", "Spending")}</button>
+      <div class="card-head">
+        <h3>${tr("Budgets diesen Monat", "Budgets this month")}${period}${this._help(tr("Trag hier ein, was du wirklich ausgibst. Der Balken zeigt, wie viel vom Budget weg ist, der Strich, wo du heute bei gleichmäßigem Ausgeben stehen würdest. Orange heißt: schneller ausgegeben als geplant. Rot heißt: Budget überzogen, dann schlägt die App vor, es aus einem anderen Budget auszugleichen. Was am Monatsende übrig ist, verfällt, der neue Monat startet wieder mit dem vollen Budget. Ein Budget mit 0 € ist ein Sammeltopf, z.B. für Ungeplantes: Dort zählt nur, was du einträgst.", "Enter what you really spend. The bar shows how much of the budget is gone, the line where you would be today if you spent evenly. Orange means faster than planned, red means over budget; the app then suggests covering it from another budget. Whatever is left at the end of the month expires; the next month starts with the full budget again. A budget of 0 is a pot, e.g. for unplanned purchases: only what you enter counts."))}</h3>
+        <button class="link" data-action="spending-new">+ ${tr("Ausgabe", "Spending")}</button>
       </div>
       ${budgets.map((i) => this._renderBudgetBar(i)).join("")}
     </div>`;
+  }
+
+  /**
+   * How to cover an overspent budget with what is left in others: the budgets
+   * with the most money left give first. Null when nothing is left anywhere.
+   */
+  _coverPlan(item, budgets = this._budgets()) {
+    const need = -item.budget_status.rest;
+    if (!(need > 0.005)) return null;
+    const givers = budgets
+      .filter((b) => b.id !== item.id && b.budget_status.budget > 0.005 && b.budget_status.rest > 0.005)
+      .sort((a, b) => b.budget_status.rest - a.budget_status.rest);
+    const parts = [];
+    let left = need;
+    for (const b of givers) {
+      if (left < 0.005) break;
+      const take = Math.round(Math.min(left, b.budget_status.rest) * 100) / 100;
+      parts.push({ item: b, amount: take, rest: b.budget_status.rest });
+      left -= take;
+    }
+    return parts.length ? { need, parts, short: Math.max(0, Math.round(left * 100) / 100) } : null;
   }
 
   _renderBudgetBar(i, { list = true } = {}) {
@@ -92,16 +111,34 @@ export class Budgets {
           )
           .join("")
       : `<p class="hint">${tr("Noch nichts eingetragen. Bis dahin rechnet die App mit dem vollen Budget, gleichmäßig verteilt.", "Nothing entered yet. Until then the app counts the full budget, spread evenly.")}</p>`;
+    const names = Object.fromEntries(this._state.items.map((x) => [x.id, x.name]));
+    const moves = (s.moves || [])
+      .map((m) => `<div class="spending move">
+        <span class="spending-date">${shortDay(m.date)}</span>
+        <span class="spending-note">${m.amount > 0 ? tr(`ausgeglichen aus ${esc(names[m.other] || "?")}`, `covered from ${esc(names[m.other] || "?")}`) : tr(`abgegeben an ${esc(names[m.other] || "?")}`, `given to ${esc(names[m.other] || "?")}`)}</span>
+        <span class="spending-amount ${m.amount > 0 ? "pos" : ""}">${this._money(m.amount, true)}</span>
+        <button class="icon-button small-x" data-action="move-delete" data-item="${esc(i.id)}" data-id="${esc(m.id)}" aria-label="${tr("Umbuchung zurücknehmen", "Take back")}">✕</button>
+      </div>`)
+      .join("");
+    const plan = over && list ? this._coverPlan(i) : null;
+    const cover = plan
+      ? `<div class="cover">
+          <span>${tr("Ausgleichen mit", "Cover it with")} ${plan.parts.map((p) => `<b>${this._money(p.amount)} ${tr("aus", "from")} ${esc(p.item.name)}</b>`).join(tr(" und ", " and "))}${plan.parts.length === 1 ? ` (${tr("dort noch", "still")} ${this._money(plan.parts[0].rest)} ${tr("frei", "left there")})` : ""}${plan.short ? tr(`, ${this._money(plan.short)} bleiben offen`, `, ${this._money(plan.short)} stay open`) : ""}.</span>
+          <button class="small" data-action="budget-cover" data-item="${esc(i.id)}">${tr("Ausgleichen", "Cover")}</button>
+        </div>`
+      : "";
+    const moved = (s.moves || []).reduce((a, m) => a + m.amount, 0);
     return `<div class="budget-block">
       <div class="budget-line" ${list ? `data-action="budget-toggle" data-item="${esc(i.id)}" aria-expanded="${open}"` : ""}>
-        <div class="entry-icon">${this._icon(i.icon || "mdi:wallet-outline")}</div>
+        ${this._iconBox(i.icon || "mdi:wallet-outline", i.category)}
         <div class="budget-main">
-          <div class="budget-head"><span class="entry-name">${esc(i.name)}</span><span class="budget-figures">${pot ? `${this._money(s.spent)} ${tr("ausgegeben", "spent")}` : `${this._money(s.spent)} ${tr("von", "of")} ${this._money(s.budget)}`}</span></div>
+          <div class="budget-head"><span class="entry-name">${esc(i.name)}</span><span class="budget-figures ${over ? "neg" : ""}">${pot ? `${this._money(s.spent)} ${tr("ausgegeben", "spent")}` : `${this._money(s.spent)} <small>${tr("von", "of")} ${this._money(s.budget)}</small>`}</span></div>
           ${pot ? "" : `<div class="budget-bar ${over ? "over" : ahead ? "ahead" : ""}"><span style="width:${pct}%"></span><i style="left:${mark}%"></i></div>`}
-          <div class="budget-sub ${over ? "neg" : ""}">${sub}${list ? ` · ${s.spendings.length === 1 ? tr("1 Eintrag", "1 entry") : tr(`${s.spendings.length} Einträge`, `${s.spendings.length} entries`)} <span class="chev">${open ? "▴" : "▾"}</span>` : ""}</div>
+          <div class="budget-sub ${over ? "neg" : ""}">${sub}${Math.abs(moved) > 0.005 ? ` · ${moved > 0 ? tr(`${this._money(moved)} ausgeglichen`, `${this._money(moved)} covered`) : tr(`${this._money(-moved)} abgegeben`, `${this._money(-moved)} given away`)}` : ""}${list ? ` · ${s.spendings.length === 1 ? tr("1 Eintrag", "1 entry") : tr(`${s.spendings.length} Einträge`, `${s.spendings.length} entries`)} <span class="chev">${open ? "▴" : "▾"}</span>` : ""}</div>
         </div>
       </div>
-      ${open ? `<div class="spendings">${s.spendings.length ? `<p class="hint">${tr("Antippen zum Ändern.", "Tap to edit.")}</p>` : ""}${rows}<button class="secondary small" data-action="spending-new" data-item="${esc(i.id)}">+ ${tr(`Ausgabe für ${esc(i.name)}`, `Spending for ${esc(i.name)}`)}</button></div>` : ""}
+      ${cover}
+      ${open ? `<div class="spendings">${s.spendings.length ? `<p class="hint">${tr("Antippen zum Ändern.", "Tap to edit.")}</p>` : ""}${rows}${moves}<button class="secondary small" data-action="spending-new" data-item="${esc(i.id)}">+ ${tr(`Ausgabe für ${esc(i.name)}`, `Spending for ${esc(i.name)}`)}</button></div>` : ""}
     </div>`;
   }
 

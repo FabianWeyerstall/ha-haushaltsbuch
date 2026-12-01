@@ -1,7 +1,7 @@
 /* Haushaltsbuch panel – Event handlers: every click, change and submit of the panel goes through here.
  * Methods of the panel element, added to it in haushaltsbuch-panel.js. Plain ES module.
  */
-import { tr, DATE_LOCALE, shortDate, iso, parseIso, addDays, today } from "./format.js";
+import { tr, DATE_LOCALE, shortDate, esc, iso, parseIso, addDays, today } from "./format.js";
 import { bankColumns, detectDateFormat, guessBankLayout, suggestColumns, bankSignature, nameKey, daysBetween } from "./bank-import.js";
 import { presetOf } from "./schedule.js";
 
@@ -184,7 +184,7 @@ export class Events {
           doc = null;
         }
         if (doc?.format !== "haushaltsbuch-backup") {
-          this._error = tr("Das ist keine Sicherungsdatei des Haushaltsbuchs. Eine Export-Datei spielst du unter „Posten“ → „Importieren“ ein.", "This is not a Household Budget backup file. Import an export file under “Entries” → “Import”.");
+          this._error = tr("Das ist keine Sicherungsdatei des Haushaltsbuchs. Eine Export-Datei spielst du unter „Mehr“ → „Importieren“ ein.", "This is not a Household Budget backup file. Import an export file under “More” → “Import”.");
           this._render();
           return;
         }
@@ -273,6 +273,11 @@ export class Events {
     }
     this._hideHelp();
     const target = ev.target.closest("[data-action]");
+    if (this._fabOpen && target?.dataset.action !== "fab") {
+      // Any other tap closes the „+“ menu (and still does what it was meant for).
+      this._fabOpen = false;
+      if (!target) this._render();
+    }
     if (!target) return;
     const a = target.dataset.action;
     if (a === "pick-suggest") {
@@ -555,8 +560,56 @@ export class Events {
         this._render();
         break;
       }
-      case "delete-item":
-        if (confirm(tr(`„${this._dialog.item.name}“ wirklich löschen?`, `Really delete “${this._dialog.item.name}”?`))) this._run(() => this._ws("item/delete", { item_id: this._dialog.item.id }));
+      case "delete-item": {
+        // No question first: the note at the bottom offers „Rückgängig“ instead.
+        const { id, name } = this._dialog.item;
+        this._run(async () => {
+          await this._ws("item/delete", { item_id: id });
+          this._showToast(tr(`„${esc(name)}“ gelöscht`, `“${esc(name)}” deleted`), () => this._ws("item/restore", { item_id: id }));
+        });
+        break;
+      }
+      case "fab":
+        this._fabOpen = !this._fabOpen;
+        this._render();
+        break;
+      case "toast-undo": {
+        const undo = this._toast?.undo;
+        clearTimeout(this._toastTimer);
+        this._toast = null;
+        if (undo) this._run(undo);
+        else this._render();
+        break;
+      }
+      case "toast-close":
+        clearTimeout(this._toastTimer);
+        this._toast = null;
+        this._render();
+        break;
+      case "budget-cover": {
+        const item = this._budgets().find((i) => i.id === target.dataset.item);
+        const plan = item && this._coverPlan(item);
+        if (!plan) break;
+        // Inside the budget month shown, even if this device's date is already past it.
+        const st = item.budget_status;
+        let day = iso(today());
+        if (day < st.start) day = st.start;
+        if (day > st.end) day = st.end;
+        this._run(async () => {
+          const moves = [];
+          for (const p of plan.parts) {
+            const r = await this._ws("budget/move", { from_id: p.item.id, to_id: item.id, amount: p.amount, date: day });
+            moves.push(r.id);
+          }
+          const total = plan.parts.reduce((a, p) => a + p.amount, 0);
+          this._showToast(tr(`${this._money(total)} zu ${esc(item.name)} umgebucht`, `${this._money(total)} moved to ${esc(item.name)}`), async () => {
+            for (const id of moves) await this._ws("budget/move_delete", { item_id: item.id, move_id: id });
+          });
+        });
+        break;
+      }
+      case "move-delete":
+        this._run(() => this._ws("budget/move_delete", { item_id: target.dataset.item, move_id: target.dataset.id }));
         break;
       case "open-entry":
         this._dialog = { type: "confirm", item_id: target.dataset.item, due: target.dataset.due, date: target.dataset.date, amount: target.dataset.amount, status: target.dataset.status, planned: Boolean(target.dataset.planned) };
@@ -601,9 +654,15 @@ export class Events {
         }
         break;
       }
-      case "spending-delete":
-        if (confirm(tr("Diese Ausgabe löschen?", "Delete this spending?"))) this._run(() => this._ws("spending/delete", { item_id: target.dataset.item, spending_id: target.dataset.id }));
+      case "spending-delete": {
+        const item = this._state.items.find((i) => i.id === target.dataset.item);
+        const x = item?.budget_status?.spendings.find((sp) => sp.id === target.dataset.id);
+        this._run(async () => {
+          await this._ws("spending/delete", { item_id: target.dataset.item, spending_id: target.dataset.id });
+          if (x) this._showToast(tr(`Ausgabe ${this._money(x.amount)} gelöscht`, `Spending ${this._money(x.amount)} deleted`), () => this._ws("spending/add", { item_id: item.id, date: x.date, amount: x.amount, note: x.note || null }));
+        });
         break;
+      }
       case "new-household":
         this._dialog = { type: "household", household: null };
         this._render();

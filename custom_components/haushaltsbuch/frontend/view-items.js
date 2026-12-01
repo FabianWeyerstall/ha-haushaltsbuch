@@ -1,4 +1,4 @@
-/* Haushaltsbuch panel – Tabs „Posten“ and „Monate“: list of entries, month overview, special items, category totals.
+/* Haushaltsbuch panel – Tab „Posten“ and „Monate“ (in Übersicht): list of entries, month overview, special items, category totals.
  * Methods of the panel element, added to it in haushaltsbuch-panel.js. Plain ES module.
  */
 import { tr, fmtDate, monthName, shortDay, shortDate, esc, iso, today } from "./format.js";
@@ -9,39 +9,26 @@ export class ItemsView {
     const items = this._scopeItems();
     const groups = {};
     for (const item of items) (groups[item.category] ||= []).push(item);
-    const monthlyIn = items.filter((i) => i.direction === "income").reduce((a, i) => a + monthlyEquivalent(i), 0);
     const monthlyOut = items.filter((i) => i.direction === "expense").reduce((a, i) => a + monthlyEquivalent(i), 0);
     // Budgets (groceries, fuel …) are where saving is possible; everything else is fixed.
     const monthlyBudgets = items.filter((i) => i.direction === "expense" && i.schedule?.frequency === "budget").reduce((a, i) => a + monthlyEquivalent(i), 0);
     const monthlyFixed = monthlyOut - monthlyBudgets;
     const households = Object.fromEntries(this._state.households.map((h) => [h.id, h.name]));
-    return `<div class="card">
-      <div class="row-between">
-        <h3>${this._isHousehold() ? tr("Posten im Haushalt", "Household entries") : tr("Meine Posten", "My entries")}</h3>
+    return `<div class="card items-head">
+      <div class="card-head">
+        <h3>${this._isHousehold() ? tr("Posten im Haushalt", "Household entries") : tr("Meine Posten", "My entries")} <small>${items.length}</small></h3>
         <button data-action="new-item">+ ${tr("Neuer Posten", "New entry")}</button>
       </div>
-      <div class="totals four">
-        <div><div class="label">${tr("Einnahmen pro Monat", "Income per month")}</div><div class="big pos">${this._money(monthlyIn)}</div></div>
-        <div><div class="label">${tr("Ausgaben pro Monat", "Expenses per month")}</div><div class="big neg">${this._money(monthlyOut)}</div>${monthlyBudgets ? `<div class="sub">${tr(`davon Budgets ${this._money(monthlyBudgets)}`, `of which budgets ${this._money(monthlyBudgets)}`)}</div>` : ""}</div>
-        <div><div class="label">${tr("Ohne Budgets", "Without budgets")}</div><div class="big neg">${this._money(monthlyFixed)}</div><div class="sub">${tr("feste Kosten, kaum beeinflussbar", "fixed costs, hard to change")}</div></div>
-        <div><div class="label">${tr("Ausgaben pro Jahr", "Expenses per year")}</div><div class="big">${this._money(monthlyOut * 12)}</div></div>
-      </div>
-      <p class="hint">${tr("Wiederkehrende Posten auf einen Monat umgerechnet, einmalige Posten zählen hier nicht mit. „Ohne Budgets“ sind die festen Kosten; bei den Budgets (z. B. Lebensmittel, Tanken) kannst du am ehesten sparen.", "Recurring entries converted to one month; one-off entries are not included here. “Without budgets” are the fixed costs; budgets (e.g. groceries, fuel) are where saving is easiest.")}</p>
-      ${this._isHousehold() ? "" : `<p class="hint">${tr("Importieren nimmt eine Export-Datei des Haushaltsbuchs oder eine CSV mit Umsätzen aus deiner Banking-App. Aus der CSV schlägt das Haushaltsbuch wiederkehrende Abbuchungen vor.", "Import takes a Household Budget export file or a CSV of transactions from your banking app. From a CSV, recurring payments are suggested.")}</p>`}
-      ${this._isHousehold() ? "" : `<div class="row-actions">
-        <button class="secondary small" data-action="export">${tr("Exportieren", "Export")}</button>
-        <button class="secondary small" data-action="import">${tr("Importieren", "Import")}</button>
-        <input type="file" accept=".json,.csv,.txt,.xml,.zip,application/json,text/csv,application/xml,text/xml,application/zip" data-change="import-file" multiple hidden>
-      </div>`}
       ${items.length > 5 ? `<input class="search" type="search" name="item-search" placeholder="${tr("Posten suchen …", "Search entries …")}" aria-label="${tr("Posten suchen", "Search entries")}" value="${esc(this._search || "")}">` : ""}
+      <p class="hint">${tr(`Ausgaben pro Monat: <b>${this._money(monthlyOut)}</b>${monthlyBudgets ? `, davon feste Kosten ${this._money(monthlyFixed)} und Budgets ${this._money(monthlyBudgets)}` : ""}. Mehr Zahlen in der Übersicht.`, `Expenses per month: <b>${this._money(monthlyOut)}</b>${monthlyBudgets ? `, fixed costs ${this._money(monthlyFixed)} and budgets ${this._money(monthlyBudgets)}` : ""}. More figures in the overview.`)}</p>
     </div>
-    ${items.length ? Object.keys(groups)
+    ${items.length ? `<div class="card item-list">${Object.keys(groups)
       .sort()
       .map(
-        (cat) => `<div class="card item-group"><h3>${esc(cat)}</h3>${groups[cat]
+        (cat) => `<div class="item-group"><div class="group-head">${esc(cat)}</div>${groups[cat]
           .map(
             (i) => `<div class="entry" data-action="edit-item" data-item="${esc(i.id)}" data-search="${esc(`${i.name} ${i.category} ${i.note || ""}`.toLowerCase())}">
-              <div class="entry-icon">${this._icon(i.icon)}</div>
+              ${this._iconBox(i.icon, i.category)}
               <div class="entry-main">
                 <div class="entry-name">${esc(i.name)}</div>
                 <div class="entry-meta">${esc(scheduleLabel(i))} · ${tr("ab", "from")} ${fmtDate(i.start_date)}${i.end_date ? ` ${tr("bis", "until")} ${fmtDate(i.end_date)}` : ""}
@@ -50,12 +37,12 @@ export class ItemsView {
                   ${i.contract_info && !i.contract_info.ended ? `<span class="chip contract ${i.contract_info.days_left <= 30 ? "urgent" : ""}">${tr("kündbar bis", "cancel by")} ${shortDate(i.contract_info.cancel_by)}</span>` : ""}
                   ${i.contract_info?.ended ? `<span class="chip skipped">${tr("Vertrag beendet", "contract ended")}</span>` : ""}</div>
               </div>
-              <div class="entry-amount ${i.direction === "expense" ? "neg" : "pos"}">${this._money(i.direction === "expense" ? -(i.current_amount ?? i.amount) : i.current_amount ?? i.amount, true)}${(i.price_changes || []).some((c) => c.from > iso(today())) ? `<small class="price-note">${tr("ab", "from")} ${shortDate(i.price_changes.find((c) => c.from > iso(today())).from)}: ${this._money(i.price_changes.find((c) => c.from > iso(today())).amount)}</small>` : ""}</div>
+              <div class="entry-amount ${i.direction === "expense" ? "" : "pos"}">${this._money(i.direction === "expense" ? -(i.current_amount ?? i.amount) : i.current_amount ?? i.amount, true)}${(i.price_changes || []).some((c) => c.from > iso(today())) ? `<small class="price-note">${tr("ab", "from")} ${shortDate(i.price_changes.find((c) => c.from > iso(today())).from)}: ${this._money(i.price_changes.find((c) => c.from > iso(today())).amount)}</small>` : ""}</div>
             </div>`
           )
           .join("")}</div>`
       )
-      .join("") : `<div class="card empty">${tr("Noch keine Posten. Tippe auf „Neuer Posten“ und wähle eine Vorlage wie GEZ, Gehalt oder Räderwechsel.", "No entries yet. Tap “New entry” and pick a template such as salary, rent or tyre change.")}</div>`}`;
+      .join("")}</div>` : `<div class="card empty">${tr("Noch keine Posten. Tippe auf „Neuer Posten“ oder unten rechts auf „+“ und wähle eine Vorlage wie GEZ, Gehalt oder Räderwechsel.", "No entries yet. Tap “New entry” and pick a template such as salary, rent or tyre change.")}</div>`}`;
   }
 
   _renderMonths() {
@@ -68,9 +55,8 @@ export class ItemsView {
       return `<div class="bar-line"><span class="bar ${cls}" style="width:${(sure / max) * 100}%"></span><span class="bar ${cls} light" style="width:${(unsure / max) * 100}%"></span>${label ? `<span class="bar-value">${label}</span>` : ""}</div>`;
     };
     return `<div class="card">
-      <h3>${tr("Monatsübersicht", "Monthly overview")}</h3>
-      <p class="hint">${tr("Der Plan pro Monat: alle Posten und Budgets, auch was noch kommt. Echte Umsätze aus der Bank zeigt die Statistik. Sichere und wahrscheinliche Posten als volle Balken, unsichere als heller Zusatz. Tippe auf einen Monat für die einzelnen Buchungen.", "The plan per month: all entries and budgets, including what is still to come. Real bank transactions are in Statistics. Certain and likely entries as solid bars, uncertain ones as a lighter extra. Tap a month to see its bookings.")}</p>
-      ${salary ? `<p class="hint">${tr(`Deine Monate laufen von Gehalt zu Gehalt (<b>${esc(salary.name)}</b>). Ein Gehalt Ende Oktober zählt also zum November. Ändern kannst du das im Posten selbst.`, `Your months run from payday to payday (<b>${esc(salary.name)}</b>), so a salary at the end of October counts for November. You can change this in the entry itself.`)}</p>` : `<p class="hint">${tr("Tipp: Kommt dein Gehalt am Monatsende? Öffne den Gehalts-Posten und setze „Mein Monat beginnt mit dieser Einnahme“. Dann laufen die Monate von Gehalt zu Gehalt.", "Tip: Is your salary paid at the end of the month? Open the salary entry and tick “My month starts with this income”. Months then run from payday to payday.")}</p>`}
+      <h3>${tr("Monatsübersicht", "Monthly overview")}${this._help(tr("Der Plan pro Monat: alle Posten und Budgets, auch was noch kommt. Echte Umsätze aus der Bank zeigt die Statistik. Sichere und wahrscheinliche Posten als volle Balken, unsichere als heller Zusatz. Tippe auf einen Monat für die einzelnen Buchungen.", "The plan per month: all entries and budgets, including what is still to come. Real bank transactions are in Statistics. Certain and likely entries as solid bars, uncertain ones as a lighter extra. Tap a month to see its bookings.") + " " + (salary ? tr(`Deine Monate laufen von Gehalt zu Gehalt (${salary.name}). Ein Gehalt Ende Oktober zählt also zum November. Ändern kannst du das im Posten selbst.`, `Your months run from payday to payday (${salary.name}), so a salary at the end of October counts for November. You can change this in the entry itself.`) : tr("Kommt dein Gehalt am Monatsende? Öffne den Gehalts-Posten und setze „Mein Monat beginnt mit dieser Einnahme“. Dann laufen die Monate von Gehalt zu Gehalt.", "Is your salary paid at the end of the month? Open the salary entry and tick “My month starts with this income”. Months then run from payday to payday.")))}</h3>
+      <p class="hint">${salary ? tr(`Monate von Gehalt zu Gehalt (${esc(salary.name)}). Tippe auf einen Monat für die Buchungen.`, `Months from payday to payday (${esc(salary.name)}). Tap a month for its bookings.`) : tr("Tippe auf einen Monat für die Buchungen.", "Tap a month for its bookings.")}</p>
       ${this._renderSpecialSettings()}
       <div class="months">
         ${rows
@@ -81,7 +67,7 @@ export class ItemsView {
             const special = entries.filter((e) => this._isSpecial(itemsById[e.item_id], e.amount));
             const regular = entries.filter((e) => !this._isSpecial(itemsById[e.item_id], e.amount));
             const specialSum = special.reduce((a, e) => a + e.amount, 0);
-            const entryRow = (e) => `<div class="pending-date">${this._dateLabel(e.date)}</div>${this._renderEntry({ owner_name: "", ...e }, { special: this._isSpecial(itemsById[e.item_id], e.amount) && itemsById[e.item_id] })}`;
+            const entryRow = (e) => this._renderEntry({ owner_name: "", ...e }, { special: this._isSpecial(itemsById[e.item_id], e.amount) && itemsById[e.item_id], withDate: true });
             return `<div class="month-block">
               <button class="month-row ${open ? "open" : ""}" data-action="toggle-month" data-month="${r.month}" aria-expanded="${open}">
                 <div class="month-name">${monthName(m - 1).slice(0, 3)} ${String(y).slice(2)}${salary && r.start ? `<small title="${shortDay(r.start)}–${shortDay(r.end)}">${tr("ab", "from")} ${shortDay(r.start)}</small>` : ""}</div>
@@ -142,11 +128,8 @@ export class ItemsView {
     const total = list.reduce((a, [, t]) => a + t.sum, 0);
     const max = list[0][1].sum;
     return `<div class="card">
-      <h3>${tr("Ausgaben nach Kategorie", "Expenses by category")}</h3>
-      <p class="hint">${tr(
-        `Durchschnitt pro Monat über die nächsten ${rows.length} Monate (sichere und wahrscheinliche Ausgaben, inklusive Budgets): <b>${this._money(total / rows.length)}</b> pro Monat, zusammen ${this._money(total)}. Klein darunter steht die Summe der ${rows.length} Monate.`,
-        `Average per month over the next ${rows.length} months (certain and likely expenses, budgets included): <b>${this._money(total / rows.length)}</b> per month, ${this._money(total)} in total. The small figure is the sum over all ${rows.length} months.`
-      )}</p>
+      <h3>${tr("Ausgaben nach Kategorie", "Expenses by category")}${this._help(tr(`Durchschnitt pro Monat über die nächsten ${rows.length} Monate, sichere und wahrscheinliche Ausgaben inklusive Budgets. Klein darunter steht die Summe der ${rows.length} Monate.`, `Average per month over the next ${rows.length} months, certain and likely expenses including budgets. The small figure is the sum over all ${rows.length} months.`))}</h3>
+      <p class="hint">${tr(`<b>${this._money(total / rows.length)}</b> pro Monat, zusammen ${this._money(total)}.`, `<b>${this._money(total / rows.length)}</b> per month, ${this._money(total)} in total.`)}</p>
       ${list
         .map(
           ([cat, t]) => `<div class="cat-row">
