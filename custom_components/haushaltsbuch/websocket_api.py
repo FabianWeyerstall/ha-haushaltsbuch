@@ -13,6 +13,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_CATEGORIES, DEFAULT_CATEGORIES_EN, DOMAIN, TEMPLATES, TEMPLATES_EN
 from .engine import (
@@ -133,7 +134,7 @@ async def ws_state(hass, connection, msg, data):
     user_id = connection.user.id
     book = data.book
     names = await _user_names(hass)
-    today = date.today()
+    today = dt_util.now().date()
     active_users = [
         {"id": user.id, "name": user.name or user.id}
         for user in await hass.auth.async_get_users()
@@ -201,7 +202,7 @@ async def ws_forecast(hass, connection, msg, data):
         raise ValidationError("range")
     items, balance, balance_date = _scope_items(data, connection.user.id, msg["scope"])
     names = await _user_names(hass)
-    today = date.today()
+    today = dt_util.now().date()
     finder = _finder(data, connection.user.id, items, min(today, start), max(1, (end - today).days // 28 + 1))
     days = [
         day.as_dict()
@@ -226,8 +227,8 @@ async def ws_summary(hass, connection, msg, data):
     user_id = connection.user.id
     items, _, _ = _scope_items(data, user_id, msg["scope"])
     salary = (data.book.user(user_id).get("settings") or {}).get("salary_item_id")
-    periods = salary_periods(items, salary, date.today(), msg["months"])
-    today = date.today()
+    periods = salary_periods(items, salary, dt_util.now().date(), msg["months"])
+    today = dt_util.now().date()
     finder = _finder(data, user_id, items, today, msg["months"])
     return (month_summaries(items, today, msg["months"], periods, today, finder), False)
 
@@ -317,7 +318,7 @@ async def ws_plan(hass, connection, msg, data):
 @websocket_api.async_response
 @_handler
 async def ws_set_balance(hass, connection, msg, data):
-    balance_date = msg.get("balance_date") or date.today().isoformat()
+    balance_date = msg.get("balance_date") or dt_util.now().date().isoformat()
     if msg["scope"] == SCOPE_ME:
         data.book.set_user_balance(connection.user.id, msg["balance"], balance_date)
     else:
