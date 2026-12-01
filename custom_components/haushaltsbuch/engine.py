@@ -551,6 +551,14 @@ def _budget_plan(
         if _budget_active(item, begin + timedelta(days=i))
     ]
     budget = abs(amount_on(item, active[-1])) if active else 0.0
+    # Money moved in from (or out to) another budget for this period.
+    moved = sum(
+        float(m.get("amount") or 0)
+        for m in item.get("budget_moves") or []
+        if begin.isoformat() <= str(m.get("date")) <= stop.isoformat()
+    )
+    if active and moved:
+        budget = max(0.0, budget + moved)
     return budget, active
 
 
@@ -642,6 +650,10 @@ def budget_status(
         "days_left": len([d for d in active if d >= today]),
         "planned_by_today": round(budget * elapsed / len(active), 2) if active else 0.0,
         "spendings": sorted(spendings, key=lambda s: (s["date"], s.get("id", "")), reverse=True),
+        "moves": [
+            m for m in item.get("budget_moves") or []
+            if begin.isoformat() <= str(m.get("date")) <= stop.isoformat()
+        ],
     }
 
 

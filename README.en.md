@@ -24,8 +24,9 @@ All items are entered by hand. There is no bank connection, and the data stays i
 
 ## Features
 
-- **Timeline** for the next 7, 30 or 90 days with the expected balance for each day
-- **Calendar** month view with every due date
+- **Four tabs plus “More”**: Timeline (list or calendar), Entries, Overview (summary or months) and Statistics. “More” holds import/export, households and backups.
+- **Timeline** for the next 7, 30 or 90 days with the expected balance for each day. At the very top one large figure: what is left before the next payday (or the end of the month).
+- **Calendar** month view with every due date (switch “Calendar” in the timeline)
 - **Entries** with name, amount, category, icon and schedule: once, weekly, monthly, **monthly on a weekday** (e.g. last Thursday), quarterly, half-yearly, yearly, every X months, fixed dates per year, or **rolling** (the next date follows the last one, e.g. hairdresser)
 - **Certainty level** per booking: *certain*, *likely* or *uncertain*. It is derived from how much amount and date vary and whether recent bookings were confirmed on time. Can also be fixed per entry.
 - **Price changes**: a new amount from a given date; earlier bookings keep the old amount
@@ -37,11 +38,14 @@ All items are entered by hand. There is no bank connection, and the data stays i
 - **Weekends and bank holidays**: bookings move to the next business day, salary to the previous one (configurable per entry)
 - **Salary month**: if your salary arrives at the end of the month (e.g. on the last Thursday), months and figures run from payday to payday and the overview shows the balance **before the next payday**
 - **Monthly overview** with income, expenses and balance for 12 months. **Special entries** (anything that does not occur every month, e.g. insurance, bonus) are highlighted. Below that, **spending per category**.
-- **Overview** dashboard with key figures and a pie chart by category
+- **Overview** with **“In short”** (the month in a few sentences), budgets, key figures and a pie chart by category
+- **Cover a budget**: when a budget is over, the app suggests covering it from another budget with money left, in one tap
+- **“+” button** at the bottom right: add a spending or a new entry from every page
+- **Undo**: deleted entries and spendings can be brought back right away, without a question first
 - **Search** in entries and **confirm all open bookings at once**
 - **Templates** for typical entries (salary, rent, electricity, internet, mobile, insurance, vehicle tax, savings plan, streaming, fuel, tyre change, house …). “House” creates a one-off entry in the category House, for anything still to come for the house.
 - **Duplicate an entry**: open it and tap **Duplicate** at the bottom. The copy keeps every setting; change the name, amount and the rest, then save. Past bookings are not copied.
-- **Export and import** your own entries as a JSON file, e.g. as a backup or to move to another HA instance
+- **Export and import** (under “More”) your own entries as a JSON file, e.g. as a backup or to move to another HA instance
 - **Incognito mode** that blurs all amounts, e.g. when showing the app to friends
 - **Contract notice reminders** as an HA event plus ready-made blueprints (English and German) for phone notifications
 
@@ -75,9 +79,9 @@ What you change on the **entry** (amount, schedule, category) applies to all boo
 
 ### Balance and forecast
 
-Every now and then you enter your real **balance**. From that day on the integration adds or subtracts all upcoming bookings and shows the **expected balance** next to every day. At the top of the timeline there are two values:
+Every now and then you enter your real **balance**. From that day on the integration adds or subtracts all upcoming bookings and shows the **expected balance** next to every day. At the top of the timeline is one large figure with two values:
 
-- **On …** (large number): with certain and likely bookings and budgets. This is the realistic expectation.
+- **Left before payday on …** (with a [salary month](#salary-at-the-end-of-the-month-salary-month)) or **Expected at month end**: with certain and likely bookings and budgets. This is the realistic expectation.
 - **cautious**: counts only *certain* income, but every certain and likely expense and budget. This is the cautious lower bound and never lies above the expected value.
 
 Uncertain bookings are shown but not included.
@@ -108,11 +112,11 @@ If a booking falls on a weekend or a bank holiday (New Year, Good Friday, Easter
 
 ### 1. Set your balance
 
-Tab **Timeline** → **Set balance**. Enter the current balance from your banking app. From there the timeline calculates the expected balance day by day. Update it from time to time, e.g. once a month after payday, to keep the forecast accurate.
+Tab **Timeline** → tap the **Balance** tile (or **Enter balance** while none is set). Enter the current balance from your banking app. From there the timeline calculates the expected balance day by day. Update it from time to time, e.g. once a month after payday, to keep the forecast accurate.
 
 ### 2. Create entries
 
-Tab **Entries** → **+ New entry**.
+Tab **Entries** → **+ New entry**, or from any page **+** at the bottom right → **New entry**.
 
 <p>
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/08-new-entry.png" alt="New entry from a template" width="240">
@@ -176,9 +180,9 @@ Many people are not paid on the 1st but at the end of the month, e.g. **always o
 What changes:
 
 - **Months:** each month runs from payday to payday. Below the month name you see from when it counts, e.g. "Nov 26, from 10/29". A salary paid after the 15th belongs to the next month, so a salary at the end of October counts for November, together with the debits it pays.
-- **Overview:** instead of "Expected at month end" it shows **"Before next payday"**: what is left the day before the next salary, when all of the month's debits have gone out. That is the honest figure for what is really left.
+- **Timeline:** the large figure at the top reads **"Left before payday on …"** instead of "Expected at month end": what is left the day before the next salary, when all of the month's debits have gone out. That is the honest figure for what is really left. "In short" in the overview mentions it too.
 - The overview's breakdowns (categories, certainty, special entries) use these salary months too.
-- **Timeline and calendar** stay as they are. The calendar keeps normal calendar months.
+- The **days of the timeline and the calendar** stay as they are. The calendar keeps normal calendar months.
 
 Only one income can carry the tick, and it applies to you personally. Untick it and the app goes back to calendar months.
 
@@ -188,10 +192,10 @@ A budget such as “Groceries 600 € per month” starts as a placeholder: the 
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/15-budget.png" alt="Budgets this month with spendings" width="260">
 
-- At the top of the **Timeline** and the **Overview** is the card **Budgets this month**. For each budget: how much is gone, how much is left and what that means per day until the month ends.
-- **Green bar:** on track. **Orange:** spent faster than planned. The line in the bar shows how much would be due by today if spread evenly. **Red:** over budget, e.g. “68 € over”.
-- **+ Spending** opens a small form: budget, amount, date and a note such as “weekly shop”. The **date** defaults to today; if you forgot something, just set it back. The spending counts in the month its date falls in.
-- Tap a budget to see all spendings of the month. Tap a spending to change its amount, date, note or budget. ✕ deletes it.
+- The **Overview** has the card **Budgets this month**; the timeline shows a small tile with all budgets together at the top (tap it to get to the card). For each budget: how much is gone, how much is left and what that means per day until the month ends.
+- **Green bar:** on track. **Orange:** spent faster than planned. The line in the bar shows how much would be due by today if spread evenly. **Red:** over budget, e.g. “68 € over”, with the suggestion **Cover it with 68 € from Groceries** below. Tapping **Cover** moves the money for this month from a budget with money left to the overspent one (from several if one is not enough). The move is listed with the spendings of both budgets and ✕ takes it back. The total of all budgets stays the same.
+- **+ Spending** (or **+** at the bottom right → **Add spending**) opens a small form: budget, amount, date and a note such as “weekly shop”. The **date** defaults to today; if you forgot something, just set it back. The spending counts in the month its date falls in.
+- Tap a budget to see all spendings of the month. Tap a spending to change its amount, date, note or budget. ✕ deletes it; **Undo** shows up at the bottom for a moment.
 - For the balance, past days count the real amounts and what is left of the budget is spread over the remaining days. At the end of the month the rest **expires**; the next month starts with the full budget again. If you are over, nothing more is taken off.
 - **Pot for unplanned purchases:** for things that cost 5 € one month and 50 € the next (e.g. something for the house), create a budget of **0**, easiest with the template **Unplanned**. Nothing is taken off in advance; only what you enter comes off the balance and counts in the figures. The card then shows “€45 spent” instead of a bar.
 - With the [salary month](#salary-at-the-end-of-the-month-salary-month) the budget month also runs from payday to payday.
@@ -223,11 +227,12 @@ You can test the action under **Developer tools → Actions**. The spending is a
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/03-timeline-days.png" alt="Timeline days" width="240">
 </p>
 
-- Top: your last balance and the expected balance at the end of the period.
-- **To confirm**: due, still open bookings of the last three weeks. Tick them off with **booked** or **skipped**, or all at once with **All … booked** (shown from two open bookings).
+- Top, large: what is left before the next payday (or the end of the month). Below two tiles: your last balance and how much of your budgets is gone this month.
+- **To confirm**: due, still open bookings of the last three weeks. Tick them off with **✓** (booked) or **✕** (skipped), or all at once with **All … booked** (shown from two open bookings).
 - **Cancellation deadlines**: contracts you would have to cancel soon.
-- Below: every day with its bookings. Next to the date is the expected balance at the end of that day. Choose 7, 30 or 90 days at the top.
-- The coloured label shows the certainty level. Highlighted in yellow with ★ are **special entries**, i.e. bookings that do not occur every month.
+- Below: every day with its bookings. Next to the date is the expected balance at the end of that day. Above the list you choose 7, 30 or 90 days and switch to **Calendar**.
+- The coloured dot shows the certainty level (green certain, yellow likely, grey uncertain); the legend is below the list. ★ marks **special entries**, i.e. bookings that do not occur every month.
+- The grey line under a day (e.g. “Groceries budget, 7 days”) shows how much budget was taken off since the day before.
 
 ### The buttons of a booking
 
@@ -256,19 +261,19 @@ Fuel is irregular, so use **rolling** and **one entry per car**: choose the **Fu
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/06-calendar.png" alt="Calendar" width="260">
 
-The month view shows the icons of the bookings and the daily total. Without a selection, all bookings of the month are listed below. Tap a day to see only that day; **whole month** returns to the month list. Skipped bookings are not shown.
+Switch to **Calendar** above the timeline list. The month view shows the icons of the bookings and the daily total. Without a selection, all bookings of the month are listed below. Tap a day to see only that day; **whole month** returns to the month list. Skipped bookings are not shown.
 
 ### 5. Entries
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/07-entries.png" alt="Entry list" width="260">
 
-All entries grouped by category, with monthly income and expenses and yearly expenses at the top. Recurring entries are converted to a monthly amount (a yearly 120 counts as 10 per month); one-off entries are not included. The search field finds entries by name, category or note.
+All entries in one list, grouped by category. At the top: your expenses per month and how much of that is fixed costs and budgets; more figures are in the overview. Recurring entries are converted to a monthly amount (a yearly 120 counts as 10 per month); one-off entries are not included. The search field finds entries by name, category or note.
 
 ### 6. Months
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/10-months.png" alt="Monthly overview" width="260">
 
-For the next 12 months, income (green) and expenses (red) are shown as bars. Full bars are certain and likely bookings, the light extension is uncertain. The month's balance is on the right.
+Tab **Overview** → switch **Months**. For the next 12 months, income (green) and expenses (red) are shown as bars. Full bars are certain and likely bookings, the light extension is uncertain. The month's balance is on the right.
 
 **Special entries** are highlighted in yellow and listed as labels under the month. At the top you choose what counts as special: by default everything that does not occur every month, or e.g. only quarterly and less frequent, optionally above a minimum amount. The setting applies to months, timeline and calendar.
 
@@ -280,7 +285,7 @@ Tap a month to expand its bookings. At the bottom, **spending per category**: la
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/13-overview.png" alt="Overview" width="260">
 
-The dashboard at a glance: balance, expected balance at month end (with a salary month: **before the next payday**, when all debits have gone out), income and expenses per month, what is left per month and the lowest balance of the next 90 days. Below:
+At the top **In short**: the month in a few sentences, e.g. “You have spent €312 of €550 in budgets, €237 less than planned by today”, what is left until payday, which budget is over, what is debited in the next 10 days and the largest debit of the month. Below are the **Budgets this month** and the key figures: income and expenses per month (with fixed costs and budgets), what is left per month and the lowest balance of the next 90 days. Then:
 
 - **Where most of the money goes:** a pie chart of expenses by category (the five largest, the rest under "Others"). Below it you see what share of your income that is in total. Open a category to see its share of spending and of income, e.g. "47 % of your spending · 30 % of your income".
 - **Fixed costs, special entries and budgets** as shares of an average month.
@@ -300,19 +305,19 @@ Every Home Assistant user has their own private entries and balance. If you like
 - HA admins cannot see other users' private entries in the panel either. (Backups do contain everyone's data, which is why only admins can use them.)
 - Optional per household: a **calendar** entity and **sensors** (next expense, next income, balance at month end) for dashboards and automations. These entities are visible to all HA users and therefore off by default.
 
-Tab **Household** → **+ Add household**, give it a name and select members. Then pick the household under **Visible to** when editing an entry. Switch between *My entries* and the household at the top right.
+Tab **More** → **+ Add household**, give it a name and select members. Then pick the household under **Visible to** when editing an entry. Switch between *My entries* and the household at the top right.
 
 ## Backup and move
 
-Tab **Entries** → **Export** saves your own entries as a JSON file. **Import** reads such a file, either in addition to existing entries (duplicates are skipped) or as a replacement. Imported entries are private at first.
+Tab **More** → **Export my entries** saves your own entries as a JSON file. **Import** reads such a file, either in addition to existing entries (duplicates are skipped) or as a replacement. Imported entries are private at first.
 
 ### Backups and restore
 
-Tab **Household** → **Backups** (HA admins only): **Back up now** saves everything, i.e. entries, households, balances and the statistics transactions, for all users. A backup is also made automatically before every CSV import, every restore and whenever an update changes the layout of the stored data. Older backups can still be restored after an update. The last 30 are kept as JSON in `/config/haushaltsbuch_backups`, so they are part of normal Home Assistant backups too. Each backup can be **downloaded** or **restored**, and **Restore from file …** takes a downloaded one.
+Tab **More** → **Backups** (HA admins only): **Back up now** saves everything, i.e. entries, households, balances and the statistics transactions, for all users. A backup is also made automatically before every CSV import, every restore and whenever an update changes the layout of the stored data. Older backups can still be restored after an update. The last 30 are kept as JSON in `/config/haushaltsbuch_backups`, so they are part of normal Home Assistant backups too. Each backup can be **downloaded** or **restored**, and **Restore from file …** takes a downloaded one.
 
 ## Importing transactions from your banking app (CSV)
 
-Tab **Entries** → **Import** also takes CSV files of transactions from your banking app, several at once (one per account). The file is only read in the browser; nothing is saved until you apply the dialog.
+Tab **More** → **Import** (or **Import transactions** in the empty statistics) also takes CSV files of transactions from your banking app, several at once (one per account). The file is only read in the browser; nothing is saved until you apply the dialog.
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/16-csv-import.png" alt="Matching transactions" width="260">
 
