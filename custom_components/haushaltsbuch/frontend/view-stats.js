@@ -122,7 +122,7 @@ export class StatsView {
     const clean = this._cleanLedger();
     const rows = clean.rows;
     if (!rows.length) {
-      return `<div class="card empty">${tr("Noch keine Umsätze gespeichert. Importiere unter „Posten“ → „Importieren“ eine oder mehrere CSV-Dateien aus deiner Banking-App und lass „Umsätze für die Statistik speichern“ angehakt.", "No transactions saved yet. Import one or more CSV files from your banking app under “Entries” → “Import” and keep “Save transactions for statistics” ticked.")}</div>`;
+      return `<div class="card empty">${tr("Noch keine Umsätze gespeichert. Importiere eine oder mehrere CSV-Dateien aus deiner Banking-App und lass „Umsätze für die Statistik speichern“ angehakt.", "No transactions saved yet. Import one or more CSV files from your banking app and keep “Save transactions for statistics” ticked.")}<div class="row-actions center"><button data-action="import">${tr("Umsätze importieren", "Import transactions")} …</button></div></div>`;
     }
     const accounts = [...new Set(rows.map((r) => r[5]).filter(Boolean))].sort();
     const account = accounts.includes(this._statsAccount) ? this._statsAccount : "all";

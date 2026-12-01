@@ -55,6 +55,9 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_add_spending,
         ws_update_spending,
         ws_delete_spending,
+        ws_move_budget,
+        ws_delete_budget_move,
+        ws_restore_item,
         ws_bank_history,
         ws_bank_sync,
         ws_ledger_rows,
@@ -248,6 +251,16 @@ async def ws_save_item(hass, connection, msg, data):
 @_handler
 async def ws_delete_item(hass, connection, msg, data):
     data.book.delete_item(connection.user.id, msg["item_id"])
+    return (None, True)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/item/restore", vol.Required("item_id"): str}
+)
+@websocket_api.async_response
+@_handler
+async def ws_restore_item(hass, connection, msg, data):
+    data.book.restore_item(connection.user.id, msg["item_id"])
     return (None, True)
 
 
@@ -578,4 +591,36 @@ async def ws_update_spending(hass, connection, msg, data):
 @_handler
 async def ws_delete_spending(hass, connection, msg, data):
     data.book.delete_spending(connection.user.id, msg["item_id"], msg["spending_id"])
+    return (None, True)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/budget/move",
+        vol.Required("from_id"): str,
+        vol.Required("to_id"): str,
+        vol.Required("amount"): vol.Coerce(float),
+        vol.Required("date"): str,
+    }
+)
+@websocket_api.async_response
+@_handler
+async def ws_move_budget(hass, connection, msg, data):
+    move_id = data.book.move_budget(
+        connection.user.id, msg["from_id"], msg["to_id"], msg["amount"], msg["date"]
+    )
+    return ({"id": move_id}, True)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/budget/move_delete",
+        vol.Required("item_id"): str,
+        vol.Required("move_id"): str,
+    }
+)
+@websocket_api.async_response
+@_handler
+async def ws_delete_budget_move(hass, connection, msg, data):
+    data.book.delete_budget_move(connection.user.id, msg["item_id"], msg["move_id"])
     return (None, True)

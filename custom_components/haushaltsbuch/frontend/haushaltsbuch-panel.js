@@ -4,11 +4,11 @@
  *
  * Files (plain ES modules, loaded by the browser as they are):
  *   haushaltsbuch-panel.js  the panel element: state, loading, tabs, shared helpers
- *   view-timeline.js        tabs Zeitleiste and Kalender
- *   view-items.js           tabs Posten and Monate
- *   view-dashboard.js       tab Übersicht
+ *   view-timeline.js        tab Zeitleiste (list and calendar), main figure on top
+ *   view-items.js           tab Posten, and the months part of Übersicht
+ *   view-dashboard.js       tab Übersicht („Kurz gesagt“, budgets, figures)
  *   view-stats.js           tab Statistik
- *   view-households.js      tab Haushalt (households, balances, backups)
+ *   view-households.js      tab Mehr (data export/import, households, backups)
  *   budgets.js              budgets with spendings
  *   dialog-item.js          entry form and related dialogs
  *   dialog-import.js        export/import and bank file dialogs
@@ -172,16 +172,21 @@ class HaushaltsbuchPanel extends HTMLElement {
     const scope = this._scope;
     const t = today();
     if (this._view === "timeline") {
+      // At least 40 days, so the main figure on top always reaches the next payday.
       const [ahead, past] = await Promise.all([
-        this._ws("forecast", { scope, start: iso(t), end: iso(addDays(t, this._range)) }),
+        this._ws("forecast", { scope, start: iso(t), end: iso(addDays(t, Math.max(this._range, 40))) }),
         this._ws("forecast", { scope, start: iso(addDays(t, -21)), end: iso(addDays(t, -1)) }),
       ]);
       this._forecast = ahead;
+      this._hero = ahead;
       this._pending = past.days.flatMap((d) => d.entries).filter((e) => e.status === null);
     } else if (this._view === "calendar") {
       const first = new Date(this._month.getFullYear(), this._month.getMonth(), 1);
       const last = new Date(this._month.getFullYear(), this._month.getMonth() + 1, 0);
-      this._calendar = await this._ws("forecast", { scope, start: iso(first), end: iso(last) });
+      [this._calendar, this._hero] = await Promise.all([
+        this._ws("forecast", { scope, start: iso(first), end: iso(last) }),
+        this._ws("forecast", { scope, start: iso(t), end: iso(addDays(t, 40)) }),
+      ]);
     } else if (this._view === "months") {
       this._summary = await this._ws("summary", { scope, months: 12 });
     } else if (this._view === "households" && this._state.user.is_admin) {
@@ -197,6 +202,7 @@ class HaushaltsbuchPanel extends HTMLElement {
       ]);
       this._trend = trend;
       this._summary = summary;
+      this._hero = trend;
     }
   }
 
@@ -269,6 +275,12 @@ class HaushaltsbuchPanel extends HTMLElement {
     return `type="text" inputmode="decimal" autocomplete="off" data-amount pattern="${allowNegative ? "-?" : ""}[0-9][0-9., ]*" title="${tr("Betrag, z.B.", "Amount, e.g.")} ${example}" placeholder="0${this._decimalSeparator()}00"`;
   }
 
+  /** Amount as plain text (for help texts and labels, no markup). */
+  _moneyText(value) {
+    const currency = this._state?.currency || "EUR";
+    return new Intl.NumberFormat(this._numberLocale(), { style: "currency", currency }).format(value);
+  }
+
   _moneyPlain(value) {
     const currency = this._state?.currency || "EUR";
     return `<span class="money">${new Intl.NumberFormat(this._numberLocale(), { style: "currency", currency }).format(value)}</span>`;
@@ -300,6 +312,24 @@ class HaushaltsbuchPanel extends HTMLElement {
   _chip(certainty) {
     const c = CERTAINTY[certainty] || CERTAINTY.unsicher;
     return `<span class="chip" style="--chip:${c.color}">${c[LANG]}</span>`;
+  }
+
+  /** Small coloured dot for how certain a booking is; the legend under the list explains it. */
+  _dot(certainty) {
+    const c = CERTAINTY[certainty] || CERTAINTY.unsicher;
+    return `<span class="dot" style="--chip:${c.color}" title="${c[LANG]}" aria-label="${c[LANG]}" role="img"></span>`;
+  }
+
+  /** Colour of a category: the same category always gets the same of the six chart colours. */
+  _catColor(category) {
+    let h = 0;
+    for (const ch of String(category || "")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return `var(--viz-${(h % 6) + 1})`;
+  }
+
+  /** Icon in a rounded square tinted with the colour of its category. */
+  _iconBox(icon, category, size = 22) {
+    return `<div class="entry-icon" style="--tint:${this._catColor(category)}">${this._icon(icon, size)}</div>`;
   }
 
   _templates() {
@@ -377,6 +407,9 @@ class HaushaltsbuchPanel extends HTMLElement {
         ${this._error ? `<div class="error">${esc(this._error)}</div>` : ""}
         ${!this._loaded ? `<div class="empty">${tr("Lade …", "Loading …")}</div>` : s ? this._renderView() : ""}
       </div>
+      ${s && this._loaded ? this._renderFab() : ""}
+      ${this._toast ? `<div class="toast" role="status"><span>${this._toast.text}</span>${this._toast.undo ? `<button class="link" data-action="toast-undo">${tr("Rückgängig", "Undo")}</button>` : ""}<button class="icon-button small-x" data-action="toast-close" aria-label="${tr("Schließen", "Close")}">✕</button></div>` : ""}
+      <input type="file" accept=".json,.csv,.txt,.xml,.zip,application/json,text/csv,application/xml,text/xml,application/zip" data-change="import-file" multiple hidden>
       ${this._dialog ? this._renderDialog() : ""}
     `;
     this._updateMenuButton();
@@ -398,38 +431,69 @@ class HaushaltsbuchPanel extends HTMLElement {
     </select>`;
   }
 
+  // Four tabs and „Mehr“. Kalender lives in Zeitleiste, Monate in Übersicht (switch on top of the page).
   _renderTabs() {
     const tabs = [
-      ["timeline", tr("Zeitleiste", "Timeline"), "mdi:timeline-clock-outline"],
-      ["calendar", tr("Kalender", "Calendar"), "mdi:calendar-month"],
-      ["items", tr("Posten", "Entries"), "mdi:format-list-bulleted"],
-      ["months", tr("Monate", "Months"), "mdi:chart-bar"],
-      ["dashboard", tr("Übersicht", "Overview"), "mdi:view-dashboard-outline"],
-      ["stats", tr("Statistik", "Statistics"), "mdi:chart-box-outline"],
-      ["households", tr("Haushalt", "Household"), "mdi:home-account"],
+      ["timeline", tr("Zeitleiste", "Timeline"), "mdi:timeline-clock-outline", ["timeline", "calendar"]],
+      ["items", tr("Posten", "Entries"), "mdi:format-list-bulleted", ["items"]],
+      ["dashboard", tr("Übersicht", "Overview"), "mdi:view-dashboard-outline", ["dashboard", "months"]],
+      ["stats", tr("Statistik", "Statistics"), "mdi:chart-box-outline", ["stats"]],
+      ["households", tr("Mehr", "More"), "mdi:dots-horizontal", ["households"]],
     ];
     return `<nav class="tabs">${tabs
-      .map(([key, label, icon]) => `<button class="tab ${this._view === key ? "active" : ""}" data-action="view" data-view="${key}">${this._icon(icon, 20)}<span>${label}</span></button>`)
+      .map(([key, label, icon, views]) => `<button class="tab ${views.includes(this._view) ? "active" : ""}" data-action="view" data-view="${key}" ${views.includes(this._view) ? 'aria-current="page"' : ""}>${this._icon(icon, 22)}<span>${label}</span></button>`)
       .join("")}</nav>`;
   }
 
+  /** Switch between two views of one tab, e.g. Liste / Kalender. */
+  _renderSwitch(options) {
+    return `<div class="segmented switch" role="tablist">${options
+      .map(([view, label]) => `<button class="${this._view === view ? "active" : ""}" data-action="view" data-view="${view}" role="tab" aria-selected="${this._view === view}">${label}</button>`)
+      .join("")}</div>`;
+  }
+
   _renderView() {
+    const timelineSwitch = () => this._renderSwitch([["timeline", tr("Liste", "List")], ["calendar", tr("Kalender", "Calendar")]]);
+    const overviewSwitch = () => this._renderSwitch([["dashboard", tr("Überblick", "Summary")], ["months", tr("Monate", "Months")]]);
     switch (this._view) {
       case "calendar":
-        return this._renderBalanceCard() + this._renderCalendar();
+        return this._renderBalanceCard() + timelineSwitch() + this._renderCalendar();
       case "items":
         return this._renderItems();
       case "months":
-        return this._renderMonths();
+        return overviewSwitch() + this._renderMonths();
       case "dashboard":
-        return this._renderDashboard();
+        return overviewSwitch() + this._renderDashboard();
       case "stats":
         return this._renderStats();
       case "households":
         return this._renderHouseholds();
       default:
-        return this._renderBalanceCard() + this._renderTimeline();
+        return this._renderBalanceCard() + this._renderTimeline(timelineSwitch());
     }
+  }
+
+  /** Round „+“ button: add a spending to a budget or a new entry from every page. */
+  _renderFab() {
+    if (this._view === "households" || this._view === "stats") return "";
+    const budgets = this._budgets();
+    const menu = this._fabOpen
+      ? `<div class="fab-menu" role="menu">
+          ${budgets.length ? `<button role="menuitem" data-action="spending-new">${this._icon("mdi:cart-outline", 20)}<span>${tr("Ausgabe erfassen", "Add spending")}</span></button>` : ""}
+          <button role="menuitem" data-action="new-item">${this._icon("mdi:playlist-plus", 20)}<span>${tr("Neuer Posten", "New entry")}</span></button>
+        </div>`
+      : "";
+    return `${menu}<button class="fab ${this._fabOpen ? "open" : ""}" data-action="${budgets.length ? "fab" : "new-item"}" aria-label="${budgets.length ? tr("Hinzufügen", "Add") : tr("Neuer Posten", "New entry")}" aria-expanded="${!!this._fabOpen}">${this._icon("mdi:plus", 28)}</button>`;
+  }
+
+  /** Short note at the bottom, e.g. „Posten gelöscht · Rückgängig“. */
+  _showToast(text, undo = null) {
+    clearTimeout(this._toastTimer);
+    this._toast = { text, undo };
+    this._toastTimer = setTimeout(() => {
+      this._toast = null;
+      if (this.isConnected) this._render();
+    }, 10000);
   }
 
 // ------------------------------------------------------------ statistics

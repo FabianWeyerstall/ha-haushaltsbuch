@@ -350,3 +350,43 @@ def test_ledger_keeps_rows_per_user_and_skips_duplicates():
     with pytest.raises(ValidationError):
         ledger.add("anna", [{"date": "2026-11-04", "amount": 0}])
     assert ledger.clear("anna") == 2 and ledger.rows("anna") == []
+
+
+def test_budget_move_covers_an_overspent_budget_and_can_be_taken_back():
+    book = Book()
+    hh = book.create_household("anna", "Familie", ["ben"])
+    groceries = book.save_item("anna", {**ITEM, "name": "Lebensmittel", "schedule": {"frequency": "budget"}, "household_id": hh})
+    dining = book.save_item("anna", {**ITEM, "name": "Essen gehen", "schedule": {"frequency": "budget"}, "household_id": hh})
+    plain = book.save_item("anna", ITEM)
+    move = book.move_budget("ben", groceries, dining, "22", "2026-11-12")
+    g, d = book.data["items"][groceries], book.data["items"][dining]
+    assert [(m["amount"], m["other"]) for m in g["budget_moves"]] == [(-22.0, dining)]
+    assert [(m["amount"], m["other"]) for m in d["budget_moves"]] == [(22.0, groceries)]
+    for bad in ((groceries, groceries, 5), (groceries, plain, 5), (groceries, dining, 0)):
+        with pytest.raises(ValidationError):
+            book.move_budget("anna", *bad, "2026-11-12")
+    with pytest.raises(AccessError):
+        book.move_budget("carla", groceries, dining, 5, "2026-11-12")
+    # Saving the budget keeps its moves; taking it back removes both sides.
+    book.save_item("anna", {**ITEM, "id": dining, "name": "Essen gehen", "schedule": {"frequency": "budget"}, "household_id": hh})
+    book.delete_budget_move("anna", dining, move)
+    assert g["budget_moves"] == [] and d["budget_moves"] == []
+    with pytest.raises(ValidationError):
+        book.delete_budget_move("anna", dining, move)
+
+
+def test_deleted_item_can_be_restored_once():
+    book = Book()
+    groceries = book.save_item("anna", {**ITEM, "name": "Lebensmittel", "schedule": {"frequency": "budget"}})
+    dining = book.save_item("anna", {**ITEM, "name": "Essen gehen", "schedule": {"frequency": "budget"}})
+    book.add_spending("anna", dining, "2026-11-02", 30)
+    book.move_budget("anna", groceries, dining, 10, "2026-11-12")
+    book.delete_item("anna", dining)
+    assert book.data["items"][groceries]["budget_moves"] == []
+    with pytest.raises(ValidationError):
+        book.restore_item("ben", dining)
+    book.restore_item("anna", dining)
+    assert book.data["items"][dining]["spendings"][0]["amount"] == 30
+    assert len(book.data["items"][groceries]["budget_moves"]) == 1
+    with pytest.raises(ValidationError):
+        book.restore_item("anna", dining)
