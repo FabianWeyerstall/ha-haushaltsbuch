@@ -265,6 +265,36 @@ await step("Statistik im Gehaltsmonat", async () => {
   await click('[data-action="stats-tab"][data-tab="numbers"]')();
   await click('[data-action="stats-period"][data-period="month"]')();
 }, "29.10. BIS 04.11."); // the label is shown in capitals
+await step("Kategorie-Regeln", async () => {
+  await tab("households")();
+  await click('[data-action="view"][data-view="rules"]')();
+}, "Noch keine Regel");
+await step("Regel mit Vorschau", async () => {
+  await click('[data-action="rule-new"]')();
+  await panel.locator('form[data-form="rule"] input[name="text"]').fill("tankstelle");
+}, "33 Umsätze");
+await step("Regel ganze Wörter", async () => {
+  await panel.locator('form[data-form="rule"] input[name="text"]').fill("tank");
+  await panel.locator('form[data-form="rule"] input[name="words"]').check();
+}, "fallen durch");
+await step("Regel speichern", async () => {
+  await panel.locator('form[data-form="rule"] input[name="words"]').uncheck();
+  await panel.locator('form[data-form="rule"] input[name="text"]').fill("tankstelle");
+  await panel.locator('form[data-form="rule"] input[name="category"]').fill("Fahrzeug");
+  await panel.locator('form[data-form="rule"] button[type="submit"]').click();
+  await page.waitForTimeout(1200);
+  const st = await page.evaluate(() => document.querySelector("home-assistant").hass.callWS({ type: "haushaltsbuch/state" }));
+  assert.deepEqual(st.user.settings.category_rules.map((r) => [r.text, r.category]), [["tankstelle", "Fahrzeug"]]);
+}, "33 Umsätze");
+await step("Regel in der Statistik", async () => {
+  await tab("stats")();
+  await click('[data-action="stats-tab"][data-tab="numbers"]')();
+  await click('[data-action="stats-period"][data-period="all"]')();
+}, "Fahrzeug");
+await step("Zuordnen mit Regel", async () => {
+  await click('[data-action="stats-period"][data-period="month"]')();
+  await click('[data-action="ledger-assign"]')();
+}, "Regel: Empfänger enthält"); await close();
 await step("Zeitleiste danach", tab("timeline"), "Strom");
 
 // ---------------------------------------------------------------------- demo

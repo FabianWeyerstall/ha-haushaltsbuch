@@ -1,9 +1,11 @@
 # Browser-Test mit echtem Home Assistant
 
 `run.sh` startet ein frisches Home Assistant mit dem Haushaltsbuch, und
-`smoke.mjs` klickt das Panel in Chromium durch: Einrichtung, ein paar Posten,
+`smoke.mjs` klickt das Panel in Chromium durch: Einrichtung, den
+Einrichtungs-Assistenten, ein paar Posten,
 alle Tabs, die wichtigsten Dialoge, den Outbank-CSV-Import mit der
-Beispieldatei aus `tests/panel/fixtures` und die Statistik danach. Der Test
+Beispieldatei aus `tests/panel/fixtures`, die Statistik danach, eine
+Kategorie-Regel und den Demo-Modus. Der Test
 schlägt fehl bei jedem JavaScript-Fehler, jeder nicht ladbaren Panel-Datei und
 jedem Schritt, dessen erwarteter Text fehlt.
 

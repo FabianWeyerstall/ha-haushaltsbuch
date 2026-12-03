@@ -9,6 +9,8 @@
  *   view-dashboard.js       tab Übersicht („Kurz gesagt“, budgets, figures)
  *   view-stats.js           tab Statistik
  *   view-households.js      tab Mehr (data export/import, households, backups)
+ *   view-rules.js           Kategorie-Regeln (under „Mehr“)
+ *   rules.js                matching of category rules (no panel, also used by the import)
  *   budgets.js              budgets with spendings
  *   dialog-item.js          entry form and related dialogs
  *   dialog-import.js        export/import and bank file dialogs
@@ -36,6 +38,7 @@ import { HouseholdsView } from "./view-households.js";
 import { ItemDialog } from "./dialog-item.js";
 import { ImportDialog } from "./dialog-import.js";
 import { SetupWizard } from "./dialog-setup.js";
+import { RulesView } from "./view-rules.js";
 import { Events } from "./events.js";
 
 class HaushaltsbuchPanel extends HTMLElement {
@@ -92,6 +95,7 @@ class HaushaltsbuchPanel extends HTMLElement {
         this._setupInput(ev.target, false);
         return;
       }
+      if (ev.target.closest?.('form[data-form="rule"]')) this._ruleInput(ev.target);
       if (ev.target.name === "item-search") {
         this._search = ev.target.value;
         this._applySearch();
@@ -246,7 +250,7 @@ class HaushaltsbuchPanel extends HTMLElement {
       this._summary = await this._ws("summary", { scope, months: 12 });
     } else if (this._view === "households" && this._state.user.is_admin && !this._demo) {
       this._backups = await this._ws("backup/list");
-    } else if (this._view === "stats") {
+    } else if (this._view === "stats" || this._view === "rules") {
       const [ledger, history] = await Promise.all([this._ws("ledger/rows"), this._ws("bank/history")]);
       this._ledger = ledger;
       this._bankHistory = history;
@@ -539,7 +543,7 @@ class HaushaltsbuchPanel extends HTMLElement {
       ["items", tr("Posten", "Entries"), "mdi:format-list-bulleted", ["items"]],
       ["dashboard", tr("Übersicht", "Overview"), "mdi:view-dashboard-outline", ["dashboard", "months"]],
       ["stats", tr("Statistik", "Statistics"), "mdi:chart-box-outline", ["stats"]],
-      ["households", tr("Mehr", "More"), "mdi:dots-horizontal", ["households"]],
+      ["households", tr("Mehr", "More"), "mdi:dots-horizontal", ["households", "rules"]],
     ];
     return `<nav class="tabs">${tabs
       .map(([key, label, icon, views]) => `<button class="tab ${views.includes(this._view) ? "active" : ""}" data-action="view" data-view="${key}" ${views.includes(this._view) ? 'aria-current="page"' : ""}>${this._icon(icon, 22)}<span>${label}</span></button>`)
@@ -569,6 +573,8 @@ class HaushaltsbuchPanel extends HTMLElement {
         return this._renderStats();
       case "households":
         return this._renderHouseholds();
+      case "rules":
+        return this._renderRules();
       default:
         return this._renderBalanceCard() + this._renderTimeline(timelineSwitch());
     }
@@ -576,7 +582,7 @@ class HaushaltsbuchPanel extends HTMLElement {
 
   /** Round „+“ button: add a spending to a budget or a new entry from every page. */
   _renderFab() {
-    if (this._view === "households" || this._view === "stats") return "";
+    if (this._view === "households" || this._view === "stats" || this._view === "rules") return "";
     const budgets = this._budgets();
     const menu = this._fabOpen
       ? `<div class="fab-menu" role="menu">
@@ -616,6 +622,7 @@ class HaushaltsbuchPanel extends HTMLElement {
     if (d.type === "csv-map") body = this._renderColumnForm(d);
     if (d.type === "setup") body = this._renderSetup(d);
     if (d.type === "demo-exit") body = this._renderDemoExit();
+    if (d.type === "rule") body = this._renderRuleForm(d);
     return `<div class="overlay" data-action="close-overlay"><div class="dialog ${d.type === "setup" ? "setup-dialog" : ""}" role="dialog" aria-modal="true">${body}</div></div>`;
   }
 
@@ -643,7 +650,7 @@ class HaushaltsbuchPanel extends HTMLElement {
 
 // The views, dialogs and event handlers live in their own files as classes; their
 // methods become methods of the panel. A name used twice is an error, not an override.
-for (const part of [StatsView, TimelineView, Budgets, ItemsView, DashboardView, HouseholdsView, ItemDialog, ImportDialog, SetupWizard, Events]) {
+for (const part of [StatsView, TimelineView, Budgets, ItemsView, DashboardView, HouseholdsView, ItemDialog, ImportDialog, SetupWizard, RulesView, Events]) {
   for (const name of Object.getOwnPropertyNames(part.prototype)) {
     if (name === "constructor") continue;
     if (Object.prototype.hasOwnProperty.call(HaushaltsbuchPanel.prototype, name)) throw new Error(`Haushaltsbuch: ${name} is defined twice`);

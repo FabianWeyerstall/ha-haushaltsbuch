@@ -210,7 +210,7 @@ def test_user_settings_for_special_items():
     book.set_user_settings("anna", {"special_min_months": 3, "special_min_amount": "50"})
     assert book.user("anna")["settings"] == {
         "special_min_months": 3, "special_min_amount": 50.0, "salary_item_id": None, "stats_ignored": [],
-        "csv_profiles": {}, "stats_categories": {}, "setup_done": False,
+        "csv_profiles": {}, "stats_categories": {}, "setup_done": False, "category_rules": [],
     }
     book.set_user_settings("anna", {"setup_done": 1})
     assert book.user("anna")["settings"]["setup_done"] is True
@@ -392,3 +392,17 @@ def test_deleted_item_can_be_restored_once():
     assert len(book.data["items"][groceries]["budget_moves"]) == 1
     with pytest.raises(ValidationError):
         book.restore_item("anna", dining)
+
+
+def test_category_rules_are_cleaned_and_kept_in_order():
+    book = Book()
+    book.set_user_settings("anna", {"category_rules": [
+        {"id": "r1", "field": "name", "text": "  rewe  ", "item_id": "abc"},
+        {"field": "any", "text": "Apotheke", "words": 1, "category": " Gesundheit "},
+    ]})
+    rules = book.user("anna")["settings"]["category_rules"]
+    assert rules[0] == {"id": "r1", "field": "name", "text": "rewe", "words": False, "item_id": "abc"}
+    assert rules[1]["category"] == "Gesundheit" and rules[1]["words"] is True and rules[1]["id"]
+    for bad in ("x", [{"text": "", "category": "A"}], [{"text": "a", "field": "iban", "category": "A"}], [{"text": "a"}], ["x"]):
+        with pytest.raises(ValidationError):
+            book.set_user_settings("anna", {"category_rules": bad})
