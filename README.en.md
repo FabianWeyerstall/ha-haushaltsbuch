@@ -24,7 +24,9 @@ All items are entered by hand. There is no bank connection, and the data stays i
 
 ## Features
 
-- **Four tabs plus “More”**: Timeline (list or calendar), Entries, Overview (summary or months) and Statistics. “More” holds import/export, households and backups.
+- **Setup wizard** on first start: salary, fixed costs, budgets and balance in four short steps
+- **Demo mode** with sample data, to try it without entering your own numbers. The demo only lives in memory and never touches your data.
+- **Four tabs plus “More”**: Timeline (list or calendar), Entries, Overview (summary or months) and Statistics. “More” holds getting started, category rules, import/export, households and backups.
 - **Timeline** for the next 7, 30 or 90 days with the expected balance for each day. At the very top one large figure: what is left before the next payday (or the end of the month).
 - **Calendar** month view with every due date (switch “Calendar” in the timeline)
 - **Entries** with name, amount, category, icon and schedule: once, weekly, monthly, **monthly on a weekday** (e.g. last Thursday), quarterly, half-yearly, yearly, every X months, fixed dates per year, or **rolling** (the next date follows the last one, e.g. hairdresser)
@@ -109,6 +111,19 @@ Everything that was due in the last three weeks and is not yet confirmed is list
 If a booking falls on a weekend or a bank holiday (New Year, Good Friday, Easter Monday, 1 May, 25 and 26 December), it moves to the **next** business day, as banks do with direct debits. The **Salary** template uses the **previous** business day instead. You can change this per entry under **Variation and certainty → Weekend/holiday**.
 
 ## Guide
+
+### Setup wizard and demo
+
+As long as you have no entries yet, the Household Budget greets you when you open it. There are three ways to start:
+
+- **Set up**: in four short steps you enter your salary (on day X, on the last workday or e.g. on the last Thursday, optionally as your salary month), tick your fixed costs with amount and day, pick budgets such as groceries or fuel, and enter your balance. At the end you see what is left each month. Everything can be changed afterwards as usual.
+- **Try it first**: the demo shows the app with sample data, including budgets and a year of transactions in the statistics. An orange band at the top shows that the demo is running. You can add and change anything in it. The demo only lives in Home Assistant's memory, only for you; it is never saved and never reaches backups, sensors or the calendar. **End** throws it away, and can take you straight to the wizard.
+- **Import a bank statement**: see [Importing transactions](#importing-transactions-from-your-banking-app-csv).
+
+Later you find the wizard and the demo under **More** → **Getting started**.
+
+<img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/19-setup.png" alt="Setup wizard: fixed costs" width="240">
+<img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/20-demo.png" alt="Demo with sample data" width="240">
 
 ### 1. Set your balance
 
@@ -342,6 +357,17 @@ When importing a CSV you can **save all transactions for statistics**. They are 
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/17-statistics.png" alt="Statistics of one month" width="240">
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/18-insights.png" alt="Insights" width="240">
+
+### Category rules
+
+Under **More** → **Category rules** you decide where transactions belong automatically, e.g. “payee contains *bakery* → budget Groceries” or “purpose contains *pharmacy* → category Health”. A rule checks the payee, the purpose or both, and leads to a category, a budget or an entry. While you create it, a **preview** shows which saved transactions match and where they were so far. With **whole words only**, e.g. “dm” no longer matches “Admiral”.
+
+- Rules apply in the **statistics** and at the **CSV import**: a rule pointing to a budget adds matching payments there as spendings, a rule pointing to an entry confirms its dates.
+- The topmost matching rule wins; change the order with the arrows.
+- Rules never override what you decided yourself. The order is: transactions assigned by hand, then remembered payees (“All transactions from … belong to it”), then the rules, then the bank's category.
+- When you **assign** a transaction in the statistics, there is a third choice next to “Only this transaction” and “All transactions from …”: **Rule: payee contains …**, with a suggested word you can change. That way one rule catches e.g. every branch of a supermarket.
+
+<img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/en/21-rules.png" alt="New category rule with preview" width="240">
 
 ## Incognito mode
 

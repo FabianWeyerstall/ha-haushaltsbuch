@@ -6,6 +6,14 @@ Ob nach einem Update ein Neustart von Home Assistant nötig ist, steht in den
 Release-Notes auf GitHub und in HACS. Der Hinweis wird beim Veröffentlichen
 automatisch aus den geänderten Dateien ermittelt (siehe `scripts/release_notes.py`).
 
+## 1.5.0 – 2026-12-03
+
+### Neu
+- **Kategorie-Regeln** unter „Mehr“: z.B. „Empfänger enthält *bäckerei* → Budget Lebensmittel“. Eine Regel prüft Empfänger, Verwendungszweck oder beides und führt zu einer Kategorie, einem Budget oder einem Posten. Eine Vorschau zeigt beim Anlegen, welche gespeicherten Umsätze passen; „nur ganze Wörter“ verhindert Fehltreffer wie „dm“ in „Admiral“. Die oberste passende Regel gewinnt, die Reihenfolge lässt sich ändern.
+- Regeln gelten in der Statistik und beim CSV-Import (Budget-Regeln tragen Ausgaben ein, Posten-Regeln haken Termine ab). Von Hand Zugeordnetes und gemerkte Empfänger gehen immer vor.
+- Beim **Zuordnen** eines Umsatzes gibt es für die Zukunft drei Wahlen: nur dieser Umsatz, alle Umsätze dieses Empfängers (wie bisher) oder eine neue Regel mit vorgeschlagenem Wort.
+- README: Abschnitte zu Assistent, Demo und Regeln mit Bildern (Deutsch und Englisch).
+
 ## 1.4.0 – 2026-12-03
 
 ### Neu

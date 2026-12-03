@@ -4,6 +4,7 @@
 import { tr, fmtDate, monthName, shortDay, shortDate, esc, iso, parseIso, addDays } from "./format.js";
 import { nameKey, csvCategory, daysBetween, median, CARD_PAYMENT, isCardSettlement, wordsOf, bestItem, recurringSuggestion } from "./bank-import.js";
 import { scheduleLabel, monthlyEquivalent } from "./schedule.js";
+import { findRule, ruleWord } from "./rules.js";
 
 export class StatsView {
   /**
@@ -75,14 +76,16 @@ export class StatsView {
   /**
    * The category a transaction counts under in the statistics, newest wish first:
    * a category picked by hand ("only a category"), then the category of the entry
-   * or budget it is assigned to (sub category = the entry), then the bank's own.
-   * Returns { main, sub, item, manual }.
+   * or budget it is assigned to (sub category = the entry), then the first
+   * category rule that fits (Mehr → Kategorie-Regeln), then the bank's own.
+   * Returns { main, sub, item, manual, rule }.
    */
   _statsCategories() {
     const items = this._state.items;
     const history = this._bankHistory || {};
     const manual = this._state.user.settings?.stats_categories || {};
-    const cacheKey = [this._ledger?.rows, items, history, manual];
+    const rules = this._state.user.settings?.category_rules || [];
+    const cacheKey = [this._ledger?.rows, items, history, manual, rules];
     if (this._statsCatCache && this._statsCatCache.key.every((k, i) => k === cacheKey[i])) return this._statsCatCache.of;
     const byId = new Map(items.map((i) => [i.id, i]));
     const byBooking = new Map();
@@ -104,7 +107,12 @@ export class StatsView {
       if (own) result = { main: own, sub: r[4] && r[4] !== own ? r[4] : bank && bank !== own ? bank : own, manual: true };
       else {
         const item = r.cardBill ? null : byBooking.get(`${r[0]}|${Math.abs(r[1]).toFixed(2)}`) || byPayee.get(payee);
-        result = item?.category ? { main: item.category, sub: item.name, item } : { main: bank || none, sub: r[4] || bank || none };
+        const rule = item || r.cardBill ? null : findRule(rules, r[2], r[6]);
+        const ruleItem = rule?.item_id ? byId.get(rule.item_id) : null;
+        if (item?.category) result = { main: item.category, sub: item.name, item };
+        else if (ruleItem?.category) result = { main: ruleItem.category, sub: ruleItem.name, item: ruleItem, rule };
+        else if (rule?.category) result = { main: rule.category, sub: r[4] && r[4] !== rule.category ? r[4] : rule.category, rule };
+        else result = { main: bank || none, sub: r[4] || bank || none };
       }
       cache.set(r, result);
       return result;
@@ -172,8 +180,8 @@ export class StatsView {
     const assignChip = (r) => {
       const name = assignedTo.get(`${r[0]}|${Math.abs(r[1]).toFixed(2)}`) || keyOwner.get(`n:${nameKey(r[2] || "")}|${r[1] < 0 ? "expense" : "income"}`);
       const c = catOf(r);
-      const label = c.manual ? `→ ${esc(c.main)}` : name ? `→ ${esc(name)}` : tr("zuordnen", "assign");
-      return `<button class="assign-chip ${name || c.manual ? "set" : ""}" data-action="ledger-assign" data-row="${indexOf.get(r)}" data-current="${esc(name || "")}">${label}</button>`;
+      const label = c.manual ? `→ ${esc(c.main)}` : name ? `→ ${esc(name)}` : c.rule ? `→ ${esc(c.item ? c.item.name : c.main)}` : tr("zuordnen", "assign");
+      return `<button class="assign-chip ${name || c.manual || c.rule ? "set" : ""}" data-action="ledger-assign" data-row="${indexOf.get(r)}" data-current="${esc(name || "")}">${label}</button>`;
     };
 
     // Top: period, navigation, account, tabs.
@@ -745,8 +753,10 @@ export class StatsView {
         <label class="full">${tr("Name, falls neuer Posten", "Name, if new entry")}<input name="name" maxlength="80" value="${esc(r[2] || "")}"></label>
         <label class="full suggest-field">${tr("Kategorie, falls neuer Posten oder nur Kategorie", "Category, if new entry or only a category")}<input name="category" maxlength="60" autocomplete="off" placeholder="${esc(r[3] || r[4] || tr("Auswählen oder neue eingeben", "Pick one or type a new one"))}" value="${esc(d.category || "")}"><div class="suggest" hidden></div></label>
       </div>
-      <label class="check"><input type="checkbox" name="remember" ${d.mixed ? "" : "checked"}> ${tr(`Alle Umsätze von „${esc(r[2] || "?")}“ gehören dazu, auch frühere und künftige`, `All transactions from “${esc(r[2] || "?")}” belong to it, past and future`)}</label>
-      <p class="hint">${tr("So kannst du auch alte Anbieter dem heutigen Posten zuordnen, z. B. den früheren Stromanbieter dem Posten Strom. Die Preisentwicklung zeigt dann alles in einer Zeile.", "This also lets you assign old providers to today's entry, e.g. the former electricity provider to Electricity. Price changes then show everything in one line.")}</p>
+      <div class="hint">${tr("Für die Zukunft", "From now on")}</div>
+      <label class="check option"><input type="radio" name="future" value="none" ${d.mixed ? "checked" : ""}> ${tr("Nur diesen Umsatz", "Only this transaction")}</label>
+      <label class="check option"><input type="radio" name="future" value="payee" ${d.mixed ? "" : "checked"}><span>${tr(`Alle Umsätze von „${esc(r[2] || "?")}“ gehören dazu, auch frühere und künftige`, `All transactions from “${esc(r[2] || "?")}” belong to it, past and future`)}<small>${tr("So kannst du auch alte Anbieter dem heutigen Posten zuordnen, z. B. den früheren Stromanbieter dem Posten Strom.", "This also lets you assign old providers to today's entry, e.g. the former electricity provider to Electricity.")}</small></span></label>
+      <label class="check option"><input type="radio" name="future" value="rule"><span>${tr("Regel: Empfänger enthält", "Rule: payee contains")} <input name="rule_text" class="rule-word" maxlength="60" value="${esc(ruleWord(r[2]))}" aria-label="${tr("Wort für die Regel", "Word for the rule")}"><small>${tr("Erfasst auch andere Schreibweisen, z. B. weitere Filialen. Findest du später unter „Mehr“ → „Kategorie-Regeln“.", "Also catches other spellings, e.g. other branches. You find it later under “More” → “Category rules”.")}</small></span></label>
       ${d.mixed ? `<p class="hint">${tr(`Von „${esc(r[2] || "?")}“ gibt es verschiedene Arten von Umsätzen. Deshalb ist das Häkchen aus.`, `“${esc(r[2] || "?")}” has different kinds of transactions, so this is off.`)}</p>` : ""}
       <p class="hint">${tr("Budget: wird als Ausgabe mit diesem Datum eingetragen. Posten: hakt den nächstgelegenen offenen Termin mit echtem Datum und Betrag ab. Nur Kategorie: für Käufe ohne Posten, die Statistik zählt sie dann unter dieser Kategorie. Leer lassen nimmt eine selbst gewählte Kategorie wieder weg.", "Budget: added as a spending on this date. Entry: confirms the nearest open date with the real date and amount. Only a category: for purchases without an entry; the statistics then count them under this category. Leave it empty to remove a category you picked.")}</p>
       ${this._error ? `<div class="error">${esc(this._error)}</div>` : ""}

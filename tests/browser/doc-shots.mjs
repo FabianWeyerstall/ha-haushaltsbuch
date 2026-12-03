@@ -14,8 +14,8 @@ const SAMPLE = new URL("../panel/fixtures/outbank-ein-konto.csv", import.meta.ur
 const CLIENT = `${HA}/`;
 const de = LANG === "de";
 const NAMES = de
-  ? { timeline: "01-zeitleiste.png", days: "03-zeitleiste-tage.png", calendar: "06-kalender.png", items: "07-posten.png", months: "10-monate.png", more: "11-haushalt.png", incognito: "12-inkognito.png", overview: "13-uebersicht.png", budget: "15-budget.png", csv: "16-csv-import.png", stats: "17-statistik.png", insights: "18-auswertungen.png" }
-  : { timeline: "01-timeline.png", days: "03-timeline-days.png", calendar: "06-calendar.png", items: "07-entries.png", months: "10-months.png", more: "11-household.png", incognito: "12-incognito.png", overview: "13-overview.png", budget: "15-budget.png", csv: "16-csv-import.png", stats: "17-statistics.png", insights: "18-insights.png" };
+  ? { timeline: "01-zeitleiste.png", days: "03-zeitleiste-tage.png", calendar: "06-kalender.png", items: "07-posten.png", months: "10-monate.png", more: "11-haushalt.png", incognito: "12-inkognito.png", overview: "13-uebersicht.png", budget: "15-budget.png", csv: "16-csv-import.png", stats: "17-statistik.png", insights: "18-auswertungen.png", setup: "19-assistent.png", demo: "20-demo.png", rules: "21-regeln.png" }
+  : { timeline: "01-timeline.png", days: "03-timeline-days.png", calendar: "06-calendar.png", items: "07-entries.png", months: "10-months.png", more: "11-household.png", incognito: "12-incognito.png", overview: "13-overview.png", budget: "15-budget.png", csv: "16-csv-import.png", stats: "17-statistics.png", insights: "18-insights.png", setup: "19-setup.png", demo: "20-demo.png", rules: "21-rules.png" };
 
 async function api(path, body, token) {
   const res = await fetch(`${HA}${path}`, {
@@ -45,6 +45,18 @@ await page.evaluate(([t, ha, lang]) => {
 await page.goto(`${HA}/haushaltsbuch`);
 const panel = page.locator("haushaltsbuch-panel");
 await panel.waitFor({ timeout: 60000 });
+// A new user first sees the setup wizard: fixed costs step, then closed.
+await page.waitForTimeout(1500);
+await panel.locator('[data-action="setup-start"]').click();
+await panel.locator('[data-setup="salary.amount"]').fill("2700");
+await panel.locator('form[data-form="setup"] button[type="submit"]').click();
+await panel.locator('[data-setup="fixed.0.amount"]').fill("850");
+await panel.locator('[data-setup="fixed.1.amount"]').fill("74");
+await panel.locator('[data-setup="fixed.3.amount"]').fill(de ? "39,99" : "39.99");
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${SHOTS}/${NAMES.setup}` });
+console.log(`ok   ${SHOTS}/${NAMES.setup}`);
+await panel.locator('[data-action="setup-close"]').click();
 await page.evaluate(async (de) => {
   const hass = document.querySelector("home-assistant").hass;
   const t = new Date();
@@ -120,4 +132,23 @@ await shot(NAMES.stats);
 await click('[data-action="stats-tab"][data-tab="insights"]');
 await toTop();
 await shot(NAMES.insights);
+
+// Category rules: the dialog with its preview, over the imported sample.
+await tab("households");
+await click('[data-action="view"][data-view="rules"]');
+await click('[data-action="rule-new"]');
+await panel.locator('form[data-form="rule"] input[name="text"]').fill(de ? "tankstelle" : "tankstelle");
+await panel.locator('form[data-form="rule"] input[name="category"]').fill(de ? "Auto" : "Car");
+await panel.locator('form[data-form="rule"] input[name="text"]').focus();
+await shot(NAMES.rules);
+await click('[data-action="close"]');
+
+// Demo with sample data.
+await click('[data-action="view"][data-view="households"]');
+await click('[data-action="demo-start"]');
+await page.waitForTimeout(1500);
+await top();
+await shot(NAMES.demo);
+await click('[data-action="demo-exit"]');
+await click('[data-action="demo-stop"]:not([data-then])');
 await browser.close();

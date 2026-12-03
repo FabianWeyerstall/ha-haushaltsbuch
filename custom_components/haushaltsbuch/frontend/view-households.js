@@ -43,7 +43,7 @@ export class HouseholdsView {
 
   /** „Hilfe zum Start“: the setup wizard (and later more) at any time. */
   _renderStartHelp() {
-    const row = (action, icon, color, title, text) => `<button class="menu-row" data-action="${action}">
+    const row = (action, icon, color, title, text, attrs = "") => `<button class="menu-row" data-action="${action}" ${attrs}>
         <span class="entry-icon" style="--tint:var(--viz-${color})">${this._icon(icon, 22)}</span>
         <span class="menu-text"><b>${title}</b><small>${text}</small></span>
         ${this._icon("mdi:chevron-right", 22)}
@@ -54,6 +54,7 @@ export class HouseholdsView {
       ${this._demo
         ? row("demo-exit", "mdi:flask-off-outline", 4, tr("Demo beenden", "End the demo"), tr("Beispieldaten verwerfen, zurück zu deinen Daten", "Discard the sample data, back to your data"))
         : row("demo-start", "mdi:flask-outline", 4, tr("Demo ansehen", "Try the demo"), tr("Beispieldaten ausprobieren, deine Daten bleiben unberührt", "Try it with sample data, your data stay untouched"))}
+      ${this._renderRulesRow(row)}
     </div>`;
   }
 
