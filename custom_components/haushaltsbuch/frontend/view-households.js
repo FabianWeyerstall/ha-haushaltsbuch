@@ -6,7 +6,7 @@ import { tr, DATE_LOCALE, esc, iso, today } from "./format.js";
 export class HouseholdsView {
   _renderHouseholds() {
     const hs = this._state.households;
-    return `<div class="card">
+    return `${this._renderStartHelp()}<div class="card">
       <h3>${tr("Importieren und Exportieren", "Import and export")}${this._help(tr("Importieren nimmt eine Export-Datei des Haushaltsbuchs oder Umsätze aus deiner Banking-App (CSV jeder Bank, Outbank, CAMT.053). Aus den Umsätzen schlägt das Haushaltsbuch wiederkehrende Abbuchungen vor und füllt die Statistik. Exportieren speichert deine eigenen Posten als Datei.", "Import takes a Household Budget export file or transactions from your banking app (CSV from any bank, Outbank, CAMT.053). From transactions, recurring payments are suggested and the statistics are filled. Export saves your own entries as a file."))}</h3>
       <p class="hint">${tr("Umsätze aus der Banking-App oder eine Export-Datei.", "Transactions from your banking app or an export file.")}</p>
       <div class="row-actions">
@@ -38,7 +38,24 @@ export class HouseholdsView {
         </div>`
       )
       .join("") : ""}
-    ${this._state.user.is_admin ? this._renderBackups() : ""}`;
+    ${this._state.user.is_admin && !this._demo ? this._renderBackups() : ""}`;
+  }
+
+  /** „Hilfe zum Start“: the setup wizard (and later more) at any time. */
+  _renderStartHelp() {
+    const row = (action, icon, color, title, text, attrs = "") => `<button class="menu-row" data-action="${action}" ${attrs}>
+        <span class="entry-icon" style="--tint:var(--viz-${color})">${this._icon(icon, 22)}</span>
+        <span class="menu-text"><b>${title}</b><small>${text}</small></span>
+        ${this._icon("mdi:chevron-right", 22)}
+      </button>`;
+    return `<div class="card menu-card">
+      <h3>${tr("Hilfe zum Start", "Getting started")}</h3>
+      ${this._demo ? "" : row("setup-open", "mdi:auto-fix", 1, tr("Einrichtungs-Assistent", "Setup wizard"), this._state.items.length ? tr("Gehalt, feste Kosten und Budgets Schritt für Schritt dazunehmen", "Add salary, fixed costs and budgets step by step") : tr("Gehalt, feste Kosten und Budgets Schritt für Schritt", "Salary, fixed costs and budgets step by step"))}
+      ${this._demo
+        ? row("demo-exit", "mdi:flask-off-outline", 4, tr("Demo beenden", "End the demo"), tr("Beispieldaten verwerfen, zurück zu deinen Daten", "Discard the sample data, back to your data"))
+        : row("demo-start", "mdi:flask-outline", 4, tr("Demo ansehen", "Try the demo"), tr("Beispieldaten ausprobieren, deine Daten bleiben unberührt", "Try it with sample data, your data stay untouched"))}
+      ${this._renderRulesRow(row)}
+    </div>`;
   }
 
   _renderBackups() {

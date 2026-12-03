@@ -19,6 +19,7 @@ const weekdayName = (index) => new Date(2024, 0, 1 + index).toLocaleDateString(L
 
 const SUGGEST_FIELDS = new Set(["icon", "category"]);
 const INCOGNITO_KEY = "haushaltsbuch-incognito";
+const DEMO_KEY = "haushaltsbuch-demo";
 
 const CERTAINTY = {
   sicher: { de: "sicher", en: "certain", color: "var(--success-color, #43a047)" },
@@ -87,4 +88,4 @@ const today = () => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 };
 
-export { LANG, tr, setLanguage, DATE_LOCALE, fmtDate, monthName, weekdayLong, WEEK_ORDINALS, weekdayName, SUGGEST_FIELDS, INCOGNITO_KEY, CERTAINTY, certaintyLabel, FREQUENCY_PRESETS, NOTICE_UNITS, shortDay, shortDate, unitLabel, esc, parseAmount, iso, parseIso, addDays, today, setDateLocale };
+export { LANG, tr, setLanguage, DATE_LOCALE, fmtDate, monthName, weekdayLong, WEEK_ORDINALS, weekdayName, SUGGEST_FIELDS, INCOGNITO_KEY, DEMO_KEY, CERTAINTY, certaintyLabel, FREQUENCY_PRESETS, NOTICE_UNITS, shortDay, shortDate, unitLabel, esc, parseAmount, iso, parseIso, addDays, today, setDateLocale };

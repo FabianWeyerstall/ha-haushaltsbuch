@@ -420,7 +420,7 @@ export class ImportDialog {
       entries.push(...f.days.flatMap((day) => day.entries));
     }
     const history = await this._ws("bank/history");
-    const analysis = analyzeBank(bookings, items, history, entries);
+    const analysis = analyzeBank(bookings, items, history, entries, this._state.user.settings?.category_rules || []);
     const bookingsByKey = {};
     for (const b of bookings) {
       (bookingsByKey[bankKeyOf(b)] ||= []).push(b);

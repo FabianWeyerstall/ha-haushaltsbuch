@@ -9,9 +9,12 @@
  *   view-dashboard.js       tab Übersicht („Kurz gesagt“, budgets, figures)
  *   view-stats.js           tab Statistik
  *   view-households.js      tab Mehr (data export/import, households, backups)
+ *   view-rules.js           Kategorie-Regeln (under „Mehr“)
+ *   rules.js                matching of category rules (no panel, also used by the import)
  *   budgets.js              budgets with spendings
  *   dialog-item.js          entry form and related dialogs
  *   dialog-import.js        export/import and bank file dialogs
+ *   dialog-setup.js         Einrichtungs-Assistent (first start and „Mehr“)
  *   events.js               click, change and submit handlers
  *   format.js               language, numbers, dates
  *   bank-import.js          bank files and matching (Outbank reader unchanged, see tests/panel)
@@ -23,7 +26,7 @@
  * panel element at the end of this file; inside them `this` is the panel.
  */
 
-import { LANG, tr, setLanguage, monthName, weekdayName, SUGGEST_FIELDS, INCOGNITO_KEY, CERTAINTY, esc, parseAmount, iso, parseIso, addDays, today, setDateLocale } from "./format.js";
+import { LANG, tr, setLanguage, monthName, weekdayName, SUGGEST_FIELDS, INCOGNITO_KEY, DEMO_KEY, CERTAINTY, esc, parseAmount, iso, parseIso, addDays, today, setDateLocale } from "./format.js";
 import { isRegular, intervalMonths } from "./schedule.js";
 import { STYLES } from "./styles.js";
 import { StatsView } from "./view-stats.js";
@@ -34,6 +37,8 @@ import { DashboardView } from "./view-dashboard.js";
 import { HouseholdsView } from "./view-households.js";
 import { ItemDialog } from "./dialog-item.js";
 import { ImportDialog } from "./dialog-import.js";
+import { SetupWizard } from "./dialog-setup.js";
+import { RulesView } from "./view-rules.js";
 import { Events } from "./events.js";
 
 class HaushaltsbuchPanel extends HTMLElement {
@@ -59,6 +64,12 @@ class HaushaltsbuchPanel extends HTMLElement {
     } catch (err) {
       this._incognito = false;
     }
+    // A running demo survives reloading the page (in this browser tab only).
+    try {
+      this._demo = sessionStorage.getItem(DEMO_KEY) === "1";
+    } catch (err) {
+      this._demo = false;
+    }
     this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
     this.shadowRoot.addEventListener("mouseover", (ev) => {
       const help = ev.target.closest?.(".help");
@@ -80,6 +91,11 @@ class HaushaltsbuchPanel extends HTMLElement {
     this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
     this.shadowRoot.addEventListener("submit", (ev) => this._onSubmit(ev));
     this.shadowRoot.addEventListener("input", (ev) => {
+      if (ev.target.dataset?.setup) {
+        this._setupInput(ev.target, false);
+        return;
+      }
+      if (ev.target.closest?.('form[data-form="rule"]')) this._ruleInput(ev.target);
       if (ev.target.name === "item-search") {
         this._search = ev.target.value;
         this._applySearch();
@@ -151,14 +167,57 @@ class HaushaltsbuchPanel extends HTMLElement {
 
   // ------------------------------------------------------------------ data
 
+  /** WebSocket call; in the demo every call goes to the sample data (see demo.py). */
   _ws(type, payload = {}) {
-    return this._hass.callWS({ type: `haushaltsbuch/${type}`, ...payload });
+    const demo = this._demo && !type.startsWith("demo/") ? { demo: true } : {};
+    return this._hass.callWS({ type: `haushaltsbuch/${type}`, ...payload, ...demo });
+  }
+
+  /** Start the demo: sample data in memory on the server, the real data stay as they are. */
+  async _startDemo() {
+    try {
+      await this._ws("demo/start", { language: LANG });
+      this._setDemo(true);
+      await this._reload();
+    } catch (err) {
+      this._error = this._errorText(err);
+      this._render();
+    }
+  }
+
+  /** End the demo; `then` = "setup" opens the setup wizard right after. */
+  async _stopDemo(then = null) {
+    this._dialog = null;
+    this._ws("demo/stop").catch(() => {});
+    this._setDemo(false);
+    await this._reload();
+    if (then === "setup") {
+      this._dialog = this._setupDialog(1);
+      this._render();
+    }
+  }
+
+  _setDemo(on) {
+    this._demo = on;
+    try {
+      if (on) sessionStorage.setItem(DEMO_KEY, "1");
+      else sessionStorage.removeItem(DEMO_KEY);
+    } catch (err) {
+      // Storage blocked: the demo still runs until the page is reloaded.
+    }
+    this._scope = "me";
+    this._view = "timeline";
+    this._dialog = null;
+    this._selectedDay = null;
+    this._counted = null;
+    this._setupChecked = !on ? false : true;
   }
 
   async _reload() {
     try {
       this._state = await this._ws("state");
       if (this._scope !== "me" && !this._state.households.some((h) => h.id === this._scope)) this._scope = "me";
+      this._maybeOpenSetup();
       await this._loadView();
       this._error = null;
     } catch (err) {
@@ -189,9 +248,9 @@ class HaushaltsbuchPanel extends HTMLElement {
       ]);
     } else if (this._view === "months") {
       this._summary = await this._ws("summary", { scope, months: 12 });
-    } else if (this._view === "households" && this._state.user.is_admin) {
+    } else if (this._view === "households" && this._state.user.is_admin && !this._demo) {
       this._backups = await this._ws("backup/list");
-    } else if (this._view === "stats") {
+    } else if (this._view === "stats" || this._view === "rules") {
       const [ledger, history] = await Promise.all([this._ws("ledger/rows"), this._ws("bank/history")]);
       this._ledger = ledger;
       this._bankHistory = history;
@@ -445,6 +504,7 @@ class HaushaltsbuchPanel extends HTMLElement {
         ${s ? `<button class="incognito-toggle ${this._incognito ? "on" : ""}" data-action="incognito" title="${this._incognito ? tr("Beträge wieder zeigen", "Show amounts again") : tr("Inkognito: Beträge verbergen", "Incognito: hide amounts")}" aria-pressed="${this._incognito}">${this._icon(this._incognito ? "mdi:eye-off" : "mdi:eye", 22)}</button>` : ""}
         ${s ? this._renderScopeSelect() : ""}
       </div>
+      ${s && this._demo ? `<div class="demo-band" role="status">${this._icon("mdi:flask-outline", 18)}<span><b>Demo</b> · ${tr("Beispieldaten", "sample data")}<span class="demo-more">${tr(", deine eigenen Daten bleiben unberührt", ", your own data stay untouched")}</span></span><button data-action="demo-exit">${tr("Beenden", "End")}</button></div>` : ""}
       ${s ? this._renderTabs() : ""}
       <div class="content">
         ${this._error ? `<div class="error">${esc(this._error)}</div>` : ""}
@@ -469,6 +529,7 @@ class HaushaltsbuchPanel extends HTMLElement {
   }
 
   _renderScopeSelect() {
+    if (this._demo) return `<span class="scope demo-scope">Demo</span>`;
     const options = [{ id: "me", name: tr("Meine Posten", "My entries") }, ...this._state.households.map((h) => ({ id: h.id, name: `${tr("Haushalt", "Household")}: ${h.name}` }))];
     return `<select class="scope" data-change="scope" aria-label="${tr("Ansicht", "View")}">
       ${options.map((o) => `<option value="${esc(o.id)}" ${o.id === this._scope ? "selected" : ""}>${esc(o.name)}</option>`).join("")}
@@ -482,7 +543,7 @@ class HaushaltsbuchPanel extends HTMLElement {
       ["items", tr("Posten", "Entries"), "mdi:format-list-bulleted", ["items"]],
       ["dashboard", tr("Übersicht", "Overview"), "mdi:view-dashboard-outline", ["dashboard", "months"]],
       ["stats", tr("Statistik", "Statistics"), "mdi:chart-box-outline", ["stats"]],
-      ["households", tr("Mehr", "More"), "mdi:dots-horizontal", ["households"]],
+      ["households", tr("Mehr", "More"), "mdi:dots-horizontal", ["households", "rules"]],
     ];
     return `<nav class="tabs">${tabs
       .map(([key, label, icon, views]) => `<button class="tab ${views.includes(this._view) ? "active" : ""}" data-action="view" data-view="${key}" ${views.includes(this._view) ? 'aria-current="page"' : ""}>${this._icon(icon, 22)}<span>${label}</span></button>`)
@@ -512,6 +573,8 @@ class HaushaltsbuchPanel extends HTMLElement {
         return this._renderStats();
       case "households":
         return this._renderHouseholds();
+      case "rules":
+        return this._renderRules();
       default:
         return this._renderBalanceCard() + this._renderTimeline(timelineSwitch());
     }
@@ -519,7 +582,7 @@ class HaushaltsbuchPanel extends HTMLElement {
 
   /** Round „+“ button: add a spending to a budget or a new entry from every page. */
   _renderFab() {
-    if (this._view === "households" || this._view === "stats") return "";
+    if (this._view === "households" || this._view === "stats" || this._view === "rules") return "";
     const budgets = this._budgets();
     const menu = this._fabOpen
       ? `<div class="fab-menu" role="menu">
@@ -557,7 +620,21 @@ class HaushaltsbuchPanel extends HTMLElement {
     if (d.type === "spending") body = this._renderSpendingForm(d);
     if (d.type === "assign") body = this._renderAssignForm(d);
     if (d.type === "csv-map") body = this._renderColumnForm(d);
-    return `<div class="overlay" data-action="close-overlay"><div class="dialog" role="dialog" aria-modal="true">${body}</div></div>`;
+    if (d.type === "setup") body = this._renderSetup(d);
+    if (d.type === "demo-exit") body = this._renderDemoExit();
+    if (d.type === "rule") body = this._renderRuleForm(d);
+    return `<div class="overlay" data-action="close-overlay"><div class="dialog ${d.type === "setup" ? "setup-dialog" : ""}" role="dialog" aria-modal="true">${body}</div></div>`;
+  }
+
+  _renderDemoExit() {
+    return `<h2>${tr("Demo beenden?", "End the demo?")}</h2>
+      <p>${tr("Alles, was du in der Demo angelegt oder geändert hast, wird verworfen. Deine eigenen Daten waren die ganze Zeit getrennt und sind unverändert.", "Everything you added or changed in the demo is thrown away. Your own data were kept apart the whole time and are unchanged.")}</p>
+      <p class="hint">${tr("Die Demo läuft nur bei dir. Andere Nutzer sehen sie nicht.", "The demo only runs for you. Other users don't see it.")}</p>
+      <div class="demo-actions">
+        <button data-action="demo-stop" data-then="setup">${tr("Beenden und selbst einrichten", "End and set up my own")}</button>
+        <button class="secondary" data-action="demo-stop">${tr("Beenden, zurück zu meinen Daten", "End, back to my data")}</button>
+        <button class="link" data-action="close">${tr("Weiter ausprobieren", "Keep trying")}</button>
+      </div>`;
   }
 
   _toggleIncognito() {
@@ -573,7 +650,7 @@ class HaushaltsbuchPanel extends HTMLElement {
 
 // The views, dialogs and event handlers live in their own files as classes; their
 // methods become methods of the panel. A name used twice is an error, not an override.
-for (const part of [StatsView, TimelineView, Budgets, ItemsView, DashboardView, HouseholdsView, ItemDialog, ImportDialog, Events]) {
+for (const part of [StatsView, TimelineView, Budgets, ItemsView, DashboardView, HouseholdsView, ItemDialog, ImportDialog, SetupWizard, RulesView, Events]) {
   for (const name of Object.getOwnPropertyNames(part.prototype)) {
     if (name === "constructor") continue;
     if (Object.prototype.hasOwnProperty.call(HaushaltsbuchPanel.prototype, name)) throw new Error(`Haushaltsbuch: ${name} is defined twice`);

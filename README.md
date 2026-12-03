@@ -23,7 +23,9 @@ Alle Posten werden von Hand erfasst. Es gibt keine Bankanbindung, und die Daten 
 
 ## Funktionen
 
-- **Vier Tabs plus „Mehr“**: Zeitleiste (Liste oder Kalender), Posten, Übersicht (Überblick oder Monate) und Statistik. Unter „Mehr“ liegen Import/Export, Haushalte und Sicherungen.
+- **Einrichtungs-Assistent** beim ersten Start: Gehalt, feste Kosten, Budgets und Kontostand in vier kurzen Schritten
+- **Demo-Modus** mit Beispieldaten zum Ausprobieren, ohne eigene Zahlen einzugeben. Die Demo liegt nur im Arbeitsspeicher und berührt deine Daten nicht.
+- **Vier Tabs plus „Mehr“**: Zeitleiste (Liste oder Kalender), Posten, Übersicht (Überblick oder Monate) und Statistik. Unter „Mehr“ liegen Hilfe zum Start, Kategorie-Regeln, Import/Export, Haushalte und Sicherungen.
 - **Zeitleiste** der nächsten 7, 30 oder 90 Tage mit erwartetem Kontostand pro Tag. Ganz oben eine große Zahl: was bis zum nächsten Gehalt (oder bis Monatsende) frei ist.
 - **Kalender** als Monatsansicht mit allen Fälligkeiten (Umschalter „Kalender“ in der Zeitleiste)
 - **Posten** mit Name, Betrag, Kategorie, Symbol und Turnus: einmalig, wöchentlich, monatlich, **monatlich am Wochentag** (z.B. letzter Donnerstag), vierteljährlich, halbjährlich, jährlich, alle X Monate, feste Termine im Jahr oder **gleitend** (der nächste Termin richtet sich nach dem letzten, z.B. Friseur)
@@ -106,6 +108,19 @@ Alles, was in den letzten drei Wochen fällig war und noch nicht bestätigt ist,
 Fällt eine Buchung auf ein Wochenende oder einen Bankfeiertag (Neujahr, Karfreitag, Ostermontag, 1. Mai, 25. und 26. Dezember), rutscht sie auf den **nächsten** Bankarbeitstag, so wie es Banken bei Lastschriften machen. Bei der Vorlage **Gehalt** ist stattdessen der **vorherige** Bankarbeitstag eingestellt, weil das Gehalt meist früher kommt. Das lässt sich pro Posten unter **Schwankung und Sicherheit → Wochenende/Feiertag** ändern.
 
 ## Anleitung
+
+### Einrichtungs-Assistent und Demo
+
+Solange du noch keine Posten hast, begrüßt dich das Haushaltsbuch beim ersten Öffnen. Du hast drei Wege:
+
+- **Einrichten**: In vier kurzen Schritten trägst du dein Gehalt ein (am Tag X, am letzten Werktag oder z.B. am letzten Donnerstag, auf Wunsch als Gehaltsmonat), hakst deine festen Kosten ab und trägst Betrag und Tag ein, wählst Budgets wie Lebensmittel oder Tanken und gibst deinen Kontostand an. Am Ende siehst du, was pro Monat übrig bleibt. Alles lässt sich danach wie gewohnt ändern.
+- **Erst ausprobieren**: Die Demo zeigt das Haushaltsbuch mit Beispieldaten, inklusive Budgets und einem Jahr Umsätzen in der Statistik. Ein oranges Band oben zeigt, dass die Demo läuft. Du kannst darin alles anlegen und ändern. Die Demo liegt nur im Arbeitsspeicher von Home Assistant, nur für dich; sie wird nie gespeichert und kommt nicht in Sicherungen, Sensoren oder den Kalender. **Beenden** verwirft sie, auf Wunsch geht es danach direkt in den Assistenten.
+- **Kontoauszug importieren**: siehe [Umsätze aus der Banking-App importieren](#umsätze-aus-der-banking-app-importieren-csv).
+
+Später findest du Assistent und Demo unter **Mehr** → **Hilfe zum Start**.
+
+<img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/19-assistent.png" alt="Einrichtungs-Assistent: feste Kosten" width="240">
+<img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/20-demo.png" alt="Demo mit Beispieldaten" width="240">
 
 ### 1. Kontostand setzen
 
@@ -352,6 +367,17 @@ Unter **Auswertungen** stehen vergessene Abos (regelmäßige Abbuchungen ohne Po
 
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/17-statistik.png" alt="Statistik eines Monats" width="240">
 <img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/18-auswertungen.png" alt="Auswertungen" width="240">
+
+### Kategorie-Regeln
+
+Unter **Mehr** → **Kategorie-Regeln** legst du fest, wohin Umsätze automatisch gehören, z.B. „Empfänger enthält *bäckerei* → Budget Lebensmittel“ oder „Verwendungszweck enthält *apotheke* → Kategorie Gesundheit“. Eine Regel prüft den Empfänger, den Verwendungszweck oder beides und führt zu einer Kategorie, einem Budget oder einem Posten. Beim Anlegen zeigt eine **Vorschau**, welche gespeicherten Umsätze passen und was bisher mit ihnen war. Mit **nur ganze Wörter** passt z.B. „dm“ nicht mehr auf „Admiral“.
+
+- Die Regeln gelten in der **Statistik** und beim **CSV-Import**: Eine Regel auf ein Budget trägt passende Zahlungen dort als Ausgaben ein, eine Regel auf einen Posten hakt seine Termine ab.
+- Die oberste passende Regel gewinnt; die Reihenfolge änderst du mit den Pfeilen.
+- Regeln überschreiben nie, was du selbst festgelegt hast. Es gilt: von Hand zugeordnete Umsätze, dann gemerkte Empfänger („Alle Umsätze von … gehören dazu“), dann die Regeln, dann die Kategorie der Bank.
+- Beim **Zuordnen** eines Umsatzes in der Statistik gibt es neben „Nur diesen Umsatz“ und „Alle Umsätze von …“ die Wahl **Regel: Empfänger enthält …**, mit einem vorgeschlagenen Wort, das du ändern kannst. So erfasst eine Regel z.B. alle Filialen eines Supermarkts.
+
+<img src="https://raw.githubusercontent.com/FabianWeyerstall/ha-haushaltsbuch/main/docs/images/21-regeln.png" alt="Neue Kategorie-Regel mit Vorschau" width="240">
 
 ## Inkognito-Modus
 

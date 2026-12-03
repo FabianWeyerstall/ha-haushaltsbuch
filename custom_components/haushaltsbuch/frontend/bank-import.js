@@ -2,6 +2,7 @@
  * own transfers, and matching of bookings to items. Runs in the browser only.
  * Split out of haushaltsbuch-panel.js; plain ES module without build step.
  */
+import { findRule } from "./rules.js";
 import { tr, parseAmount, iso, parseIso, addDays } from "./format.js";
 
 // ------------------------------------------------------------- bank CSV import
@@ -723,13 +724,19 @@ function bestItem(items, direction, name, purpose, category, amount, day, amount
  * `entries` are forecast entries of the own items over the file's period,
  * `history` is the answer of haushaltsbuch/bank/history.
  */
-function analyzeBank(bookings, items, history, entries) {
+function analyzeBank(bookings, items, history, entries, rules = []) {
   const from = bookings.reduce((m, b) => (b.date < m ? b.date : m), bookings[0].date);
   const to = bookings.reduce((m, b) => (b.date > m ? b.date : m), bookings[0].date);
   const recurringItems = items.filter((i) => i.schedule?.frequency !== "budget");
   const budgetItems = items.filter((i) => i.schedule?.frequency === "budget");
   const keyOwner = new Map();
   for (const i of items) for (const k of history[i.id]?.bank_keys || []) keyOwner.set(k, i);
+  // Category rules that point to an entry (rules.js); a remembered payee comes first.
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const ruleItem = (b) => {
+    const rule = rules.length ? findRule(rules, b.name, b.purpose) : null;
+    return rule?.item_id ? byId.get(rule.item_id) || null : null;
+  };
 
   // Suggestions look at the last two years; older history only shows what comes once a year.
   const recentFrom = iso(addDays(parseIso(to), -730));
@@ -784,6 +791,10 @@ function analyzeBank(bookings, items, history, entries) {
     const day = Number(last.date.slice(8));
     // 1. Known item: remembered key, otherwise a look-alike (not for card payments).
     let item = keyOwner.get(group.key);
+    if (!item) {
+      const byRule = ruleItem(last);
+      if (byRule && (byRule.schedule?.frequency === "budget" || byRule.direction === last.direction)) item = byRule;
+    }
     if (item?.schedule?.frequency === "budget") continue; // handled with the budgets below
     let remembered = Boolean(item);
     if (!item && !card) item = bestItem(recurringItems, last.direction, last.name, last.purpose, category, amount, day, list.map((b) => Math.abs(b.amount)));
@@ -860,6 +871,8 @@ function analyzeBank(bookings, items, history, entries) {
     for (const b of c.list) {
       const byPayee = keyOwner.get(b.key);
       if (byPayee?.schedule?.frequency === "budget") { assign(byPayee, b, null); continue; }
+      const byRule = byPayee ? null : ruleItem(b);
+      if (byRule?.schedule?.frequency === "budget") { assign(byRule, b, null); continue; }
       if (byBankCategory) { assign(byBankCategory, b, `c:${c.name}`); continue; }
       const byText = budgetStems.find((x) => stemHit(`${b.name} ${b.purpose}`, x.stems))?.item;
       const sameCategory = budgetItems.filter((i) => i.category === c.category);
