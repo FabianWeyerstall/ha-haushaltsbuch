@@ -524,6 +524,16 @@ const STYLES = `
   .toast .link { color: var(--primary-color); font-weight: 600; }
   .toast .icon-button { color: inherit; }
   @media (max-width: 520px) { .toast { left: 12px; right: 80px; transform: none; max-width: none; } }
+  /* Demo */
+  .demo-band { display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: var(--warning-color, #e68a00); color: #fff; font-size: 13.5px; }
+  .demo-band b { font-weight: 600; }
+  .demo-band span { flex: 1; min-width: 0; }
+  .demo-band button { background: rgba(255,255,255,0.25); color: #fff; border-radius: 14px; padding: 4px 12px; font-size: 13px; font-weight: 500; flex: none; }
+  @media (max-width: 600px) { .demo-more { display: none; } }
+  .demo-scope { display: inline-flex; align-items: center; padding: 0 8px; font-size: 14px; }
+  .demo-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .demo-actions button { padding: 10px 14px; }
+  .demo-actions button.link { text-align: center; color: var(--secondary-text-color); }
   /* Einrichtungs-Assistent */
   .setup-dialog { max-width: 480px; }
   .setup h2 { margin: 4px 0 4px; font-weight: 500; }

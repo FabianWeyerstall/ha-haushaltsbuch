@@ -28,7 +28,7 @@ from .engine import (
     salary_periods,
     parse_date,
 )
-from . import backups
+from . import backups, demo
 from .ledger import FIELDS as LEDGER_FIELDS
 from .store import AccessError, ValidationError
 
@@ -68,12 +68,27 @@ def async_register_websocket_commands(hass: HomeAssistant) -> None:
         ws_backup_create,
         ws_backup_get,
         ws_backup_restore,
+        ws_demo_start,
+        ws_demo_stop,
     ):
         websocket_api.async_register_command(hass, command)
 
 
+def _command(schema: dict) -> Callable:
+    """A panel command; every one may carry ``demo: true`` (see demo.py)."""
+    return websocket_api.websocket_command({**schema, vol.Optional("demo"): bool})
+
+
+# Backups are about the real data on disk; the demo has none.
+NOT_IN_DEMO = {"ws_backup_list", "ws_backup_get", "ws_backup_restore"}
+
+
 def _handler(func: Callable) -> Callable:
-    """Resolve the runtime data, map errors and persist after writes."""
+    """Resolve the runtime data, map errors and persist after writes.
+
+    A call marked ``demo`` works on the user's demo in memory instead of the
+    real data, so nothing of it is ever saved or shown to anyone else.
+    """
 
     @wraps(func)
     async def wrapper(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
@@ -81,6 +96,11 @@ def _handler(func: Callable) -> Callable:
         if data is None:
             connection.send_error(msg["id"], "not_loaded", "Haushaltsbuch is not loaded")
             return
+        if msg.get("demo"):
+            if func.__name__ in NOT_IN_DEMO:
+                connection.send_error(msg["id"], "unauthorized", "demo")
+                return
+            data = demo.get(hass, connection.user.id, dt_util.now().date())
         try:
             result, changed = await func(hass, connection, msg, data)
         except AccessError as err:
@@ -127,7 +147,7 @@ def _scope_items(data, user_id: str, scope: str):
 
 # ---------------------------------------------------------------------- read
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/state"})
+@_command({vol.Required("type"): f"{DOMAIN}/state"})
 @websocket_api.async_response
 @_handler
 async def ws_state(hass, connection, msg, data):
@@ -186,7 +206,7 @@ async def ws_state(hass, connection, msg, data):
     )
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/forecast",
         vol.Required("scope"): str,
@@ -214,7 +234,7 @@ async def ws_forecast(hass, connection, msg, data):
     return ({"days": days, "balance": balance, "balance_date": balance_date}, False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/summary",
         vol.Required("scope"): str,
@@ -235,7 +255,7 @@ async def ws_summary(hass, connection, msg, data):
 
 # --------------------------------------------------------------------- write
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/item/save", vol.Required("item"): dict}
 )
 @websocket_api.async_response
@@ -245,7 +265,7 @@ async def ws_save_item(hass, connection, msg, data):
     return ({"id": item_id}, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/item/delete", vol.Required("item_id"): str}
 )
 @websocket_api.async_response
@@ -255,7 +275,7 @@ async def ws_delete_item(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/item/restore", vol.Required("item_id"): str}
 )
 @websocket_api.async_response
@@ -265,7 +285,7 @@ async def ws_restore_item(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/confirm",
         vol.Required("item_id"): str,
@@ -289,7 +309,7 @@ async def ws_confirm(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/plan",
         vol.Required("item_id"): str,
@@ -307,7 +327,7 @@ async def ws_plan(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/balance",
         vol.Required("scope"): str,
@@ -328,7 +348,7 @@ async def ws_set_balance(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/household/create",
         vol.Required("name"): str,
@@ -344,7 +364,7 @@ async def ws_create_household(hass, connection, msg, data):
     return ({"id": household_id}, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/household/update",
         vol.Required("household_id"): str,
@@ -370,7 +390,7 @@ async def ws_update_household(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/household/leave", vol.Required("household_id"): str}
 )
 @websocket_api.async_response
@@ -380,7 +400,7 @@ async def ws_leave_household(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/household/delete", vol.Required("household_id"): str}
 )
 @websocket_api.async_response
@@ -390,14 +410,14 @@ async def ws_delete_household(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/export"})
+@_command({vol.Required("type"): f"{DOMAIN}/export"})
 @websocket_api.async_response
 @_handler
 async def ws_export(hass, connection, msg, data):
     return (data.book.export_items(connection.user.id), False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/import",
         vol.Required("data"): dict,
@@ -411,14 +431,14 @@ async def ws_import(hass, connection, msg, data):
     return (result, True)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/bank/history"})
+@_command({vol.Required("type"): f"{DOMAIN}/bank/history"})
 @websocket_api.async_response
 @_handler
 async def ws_bank_history(hass, connection, msg, data):
     return (data.book.bank_history(connection.user.id), False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/bank/sync",
         vol.Optional("confirmations", default=list): list,
@@ -442,7 +462,7 @@ def _require_admin(connection) -> None:
         raise AccessError("admin")
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/backup/list"})
+@_command({vol.Required("type"): f"{DOMAIN}/backup/list"})
 @websocket_api.async_response
 @_handler
 async def ws_backup_list(hass, connection, msg, data):
@@ -451,7 +471,7 @@ async def ws_backup_list(hass, connection, msg, data):
     return ({"backups": found, "folder": "/config/haushaltsbuch_backups"}, False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/backup/create", vol.Optional("reason", default="manual"): vol.In(backups.REASONS)}
 )
 @websocket_api.async_response
@@ -463,7 +483,7 @@ async def ws_backup_create(hass, connection, msg, data):
     return ({"id": await data.async_backup(msg["reason"])}, False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/backup/get", vol.Required("backup_id"): str}
 )
 @websocket_api.async_response
@@ -474,7 +494,7 @@ async def ws_backup_get(hass, connection, msg, data):
     return (document, False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/backup/restore",
         vol.Exclusive("backup_id", "source"): str,
@@ -499,14 +519,14 @@ async def ws_backup_restore(hass, connection, msg, data):
 
 # --------------------------------------------------------------- statistics
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/ledger/rows"})
+@_command({vol.Required("type"): f"{DOMAIN}/ledger/rows"})
 @websocket_api.async_response
 @_handler
 async def ws_ledger_rows(hass, connection, msg, data):
     return ({"fields": list(LEDGER_FIELDS), "rows": data.ledger.rows(connection.user.id)}, False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/ledger/add", vol.Required("rows"): list}
 )
 @websocket_api.async_response
@@ -518,7 +538,7 @@ async def ws_ledger_add(hass, connection, msg, data):
     return (result, False)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/ledger/clear"})
+@_command({vol.Required("type"): f"{DOMAIN}/ledger/clear"})
 @websocket_api.async_response
 @_handler
 async def ws_ledger_clear(hass, connection, msg, data):
@@ -527,7 +547,7 @@ async def ws_ledger_clear(hass, connection, msg, data):
     return ({"removed": removed}, False)
 
 
-@websocket_api.websocket_command(
+@_command(
     {vol.Required("type"): f"{DOMAIN}/settings", vol.Required("settings"): dict}
 )
 @websocket_api.async_response
@@ -539,7 +559,7 @@ async def ws_settings(hass, connection, msg, data):
 
 # ----------------------------------------------------------------- budgets
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/spending/add",
         vol.Required("item_id"): str,
@@ -557,7 +577,7 @@ async def ws_add_spending(hass, connection, msg, data):
     return ({"id": spending_id}, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/spending/update",
         vol.Required("item_id"): str,
@@ -581,7 +601,7 @@ async def ws_update_spending(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/spending/delete",
         vol.Required("item_id"): str,
@@ -595,7 +615,7 @@ async def ws_delete_spending(hass, connection, msg, data):
     return (None, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/budget/move",
         vol.Required("from_id"): str,
@@ -613,7 +633,7 @@ async def ws_move_budget(hass, connection, msg, data):
     return ({"id": move_id}, True)
 
 
-@websocket_api.websocket_command(
+@_command(
     {
         vol.Required("type"): f"{DOMAIN}/budget/move_delete",
         vol.Required("item_id"): str,
@@ -625,3 +645,20 @@ async def ws_move_budget(hass, connection, msg, data):
 async def ws_delete_budget_move(hass, connection, msg, data):
     data.book.delete_budget_move(connection.user.id, msg["item_id"], msg["move_id"])
     return (None, True)
+
+
+# ---------------------------------------------------------------------- demo
+
+@_command({vol.Required("type"): f"{DOMAIN}/demo/start", vol.Optional("language"): str})
+@websocket_api.async_response
+async def ws_demo_start(hass, connection, msg):
+    """A fresh demo for this user (sample data in memory, see demo.py)."""
+    demo.get(hass, connection.user.id, dt_util.now().date(), msg.get("language"), fresh=True)
+    connection.send_result(msg["id"], {"demo": True})
+
+
+@_command({vol.Required("type"): f"{DOMAIN}/demo/stop"})
+@websocket_api.async_response
+async def ws_demo_stop(hass, connection, msg):
+    """Throw the user's demo away."""
+    connection.send_result(msg["id"], {"stopped": demo.stop(hass, connection.user.id)})

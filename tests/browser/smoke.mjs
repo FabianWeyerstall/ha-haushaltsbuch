@@ -267,6 +267,32 @@ await step("Statistik im Gehaltsmonat", async () => {
 }, "29.10. BIS 04.11."); // the label is shown in capitals
 await step("Zeitleiste danach", tab("timeline"), "Strom");
 
+// ---------------------------------------------------------------------- demo
+await step("Demo starten", async () => {
+  await tab("households")();
+  await click('[data-action="demo-start"]')();
+  await page.waitForTimeout(1500);
+}, "Beispieldaten");
+await step("Demo Zeitleiste", tab("timeline"), "Miete");
+await step("Demo Statistik", tab("stats"), "Gespeichert sind");
+await step("Demo Übersicht", tab("dashboard"), "Lebensmittel");
+await step("Demo ändert echte Daten nicht", async () => {
+  const real = await page.evaluate(() => document.querySelector("home-assistant").hass.callWS({ type: "haushaltsbuch/state" }));
+  assert.ok(!real.items.some((i) => i.name === "Miete"), "no demo entry in the real data");
+  assert.ok(real.items.some((i) => i.name === "Strom Garage"), "real entries still there");
+});
+await step("Demo nach Neuladen", async () => {
+  await page.reload();
+  await panel.waitFor();
+  await page.waitForTimeout(2000);
+}, "Beispieldaten");
+await step("Demo beenden fragt", click('[data-action="demo-exit"]'), "Demo beenden?");
+await step("Demo beendet", async () => {
+  await click('[data-action="demo-stop"]:not([data-then])')();
+  await page.waitForTimeout(1500);
+  assert.ok(!(await text()).includes("Beispieldaten"), "demo band gone");
+}, "Strom");
+
 await browser.close();
 // The CSV import makes a backup first; it must be there.
 const backups = `${process.env.HA_CONFIG}/haushaltsbuch_backups`;

@@ -117,6 +117,7 @@ export class SetupWizard {
         <p class="hint">${tr("Sieh, was wann abgebucht wird und was bis zum nächsten Gehalt übrig bleibt. Wie möchtest du anfangen?", "See what is debited when, and what is left until your next payday. How would you like to start?")}</p>
       </div>
       ${choice("setup-start", "mdi:auto-fix", 1, tr("Einrichten", "Set up"), tr("Gehalt, feste Kosten und Budgets in 4 kurzen Schritten. Dauert etwa 3 Minuten.", "Salary, fixed costs and budgets in 4 short steps. Takes about 3 minutes."), true)}
+      ${choice("demo-start", "mdi:flask-outline", 4, tr("Erst ausprobieren", "Try it first"), tr("Demo mit Beispieldaten. Deine eigenen Daten bleiben leer und unberührt.", "Demo with sample data. Your own data stay empty and untouched."))}
       ${choice("setup-import", "mdi:file-upload-outline", 3, tr("Kontoauszug importieren", "Import a bank statement"), tr("CSV oder CAMT deiner Bank. Wiederkehrende Abbuchungen werden vorgeschlagen.", "CSV or CAMT from your bank. Recurring payments are suggested."))}
       <div class="row-actions center"><button type="button" class="link" data-action="setup-skip">${tr("Überspringen, ich lege selbst an", "Skip, I'll add entries myself")}</button></div>`;
   }
