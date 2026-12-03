@@ -119,6 +119,8 @@ class Book:
             "stats_ignored": ignored,
             "csv_profiles": profiles,
             "stats_categories": categories,
+            # the setup wizard was finished or skipped: it no longer opens by itself
+            "setup_done": bool(settings.get("setup_done")),
         }
 
     def set_user_balance(self, user_id: str, balance: float, balance_date: str) -> None:

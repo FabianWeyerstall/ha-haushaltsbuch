@@ -59,6 +59,76 @@ try {
   throw err;
 }
 
+// ------------------------------------------------------------ setup wizard
+// A new user without entries gets the wizard; it creates salary, fixed costs,
+// budgets and balance. Afterwards everything is removed again for the steps below.
+const shown = () => panel.evaluate((el) => [...el.shadowRoot.children].map((c) => c.innerText || "").join("\n"));
+const wizard = [];
+const wz = async (name, action, expect) => {
+  try {
+    await action();
+    await page.waitForTimeout(500);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/Assistent-${name}.png` });
+    if (expect && !(await shown()).includes(expect)) wizard.push(`Assistent ${name}: "${expect}" not shown`);
+    else console.log(`ok   Assistent ${name}`);
+  } catch (err) {
+    wizard.push(`Assistent ${name}: ${err.message.split("\n")[0]}`);
+  }
+};
+const next = () => panel.locator('form[data-form="setup"] button[type="submit"]').click();
+await page.waitForTimeout(1500);
+await wz("Start", async () => {}, "Willkommen im Haushaltsbuch");
+await wz("Gehalt", () => panel.locator('[data-action="setup-start"]').click(), "Dein Gehalt");
+await wz("Feste Kosten", async () => {
+  await panel.locator('[data-setup="salary.amount"]').fill("2700");
+  await next();
+}, "Feste Kosten");
+await wz("Betrag fehlt", async () => {
+  await panel.locator('[data-setup="fixed.1.on"]').check();
+  await next();
+}, "fehlt der Betrag");
+await wz("Budgets", async () => {
+  await panel.locator('[data-setup="fixed.0.amount"]').fill("850");
+  await panel.locator('[data-setup="fixed.1.amount"]').fill("74");
+  await next();
+}, "Ungeplantes");
+await wz("Kontostand", async () => {
+  await panel.locator('[data-setup="budgets.0.amount"]').fill("400");
+  await panel.locator('[data-setup="budgets.4.on"]').check();
+  await next();
+}, "Bleibt pro Monat übrig");
+await wz("Fertig", async () => {
+  await panel.locator('[data-setup="balance"]').fill("1500");
+  await next();
+  await page.waitForTimeout(2500);
+}, "Das ist dein Monat");
+await wz("angelegt", async () => {
+  const st = await page.evaluate(() => document.querySelector("home-assistant").hass.callWS({ type: "haushaltsbuch/state" }));
+  const names = st.items.map((i) => i.name).sort();
+  assert.deepEqual(names, ["Gehalt", "Lebensmittel", "Miete", "Strom", "Ungeplantes"]);
+  const salary = st.items.find((i) => i.name === "Gehalt");
+  assert.equal(st.user.settings.salary_item_id, salary.id, "salary month");
+  assert.equal(st.user.settings.setup_done, true);
+  assert.equal(salary.start_date.slice(8), "31", "last workday keeps the 31st");
+  assert.equal(salary.weekend_shift, "previous");
+  assert.equal(st.items.find((i) => i.name === "Miete").start_date.slice(8), "01");
+  assert.equal(st.items.find((i) => i.name === "Ungeplantes").amount, 0);
+  assert.equal(st.user.balance, 1500);
+});
+await wz("Zur Zeitleiste", () => panel.locator('[data-action="setup-finish"]').click(), "Frei bis");
+await wz("kommt nicht wieder", async () => {
+  await page.evaluate(async () => {
+    const hass = document.querySelector("home-assistant").hass;
+    const st = await hass.callWS({ type: "haushaltsbuch/state" });
+    for (const i of st.items) await hass.callWS({ type: "haushaltsbuch/item/delete", item_id: i.id });
+    await hass.callWS({ type: "haushaltsbuch/settings", settings: { ...st.user.settings, salary_item_id: null } });
+  });
+  await page.reload();
+  await panel.waitFor();
+  await page.waitForTimeout(2000);
+  assert.ok(!(await shown()).includes("Willkommen"), "wizard opens only once");
+});
+
 await page.evaluate(async () => {
   const hass = document.querySelector("home-assistant").hass;
   const t = new Date();
@@ -165,6 +235,8 @@ await step("Löschen rückgängig", async () => {
   await page.waitForTimeout(1200);
 }, "Strom Garage");
 await step("Mehr", tab("households"), "Sicherungen");
+await step("Assistent unter Mehr", click('[data-action="setup-open"]'), "Dein Gehalt");
+await step("Assistent schließen", click('[data-action="setup-close"]'));
 await step("Haushalt anlegen", click('[data-action="new-household"]')); await close();
 await step("Statistik leer", tab("stats"));
 await step("CSV-Import öffnen", async () => {
@@ -200,7 +272,7 @@ await browser.close();
 const backups = `${process.env.HA_CONFIG}/haushaltsbuch_backups`;
 if (process.env.HA_CONFIG && !(existsSync(backups) && readdirSync(backups).some((f) => f.endsWith("-csv_import.json")))) failed.push("no backup before the CSV import");
 
-const problems = [...failed, ...errors];
+const problems = [...wizard, ...failed, ...errors];
 if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n- ${problems.join("\n- ")}`);
   process.exit(1);

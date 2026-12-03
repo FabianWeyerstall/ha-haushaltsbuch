@@ -10,7 +10,9 @@ export class Events {
     ev.preventDefault();
     const form = ev.target;
     const kind = form.dataset.form;
-    if (kind === "item") {
+    if (kind === "setup") {
+      this._setupNext();
+    } else if (kind === "item") {
       const item = this._readItemForm(form);
       const salaryBox = form.querySelector('[name="salary_cycle"]');
       const { editable, owner_name, owner, current_amount, contract_info, learned_days, budget_status, ...payload } = item;
@@ -144,6 +146,10 @@ export class Events {
 
   _onChange(ev) {
     const el = ev.target;
+    if (el.dataset.setup) {
+      this._setupInput(el, true);
+      return;
+    }
     const kind = el.dataset.change;
     if (kind === "scope") {
       this._scope = el.value;
@@ -292,7 +298,8 @@ export class Events {
       return;
     }
     if (a === "close-overlay") {
-      if (ev.target === target) {
+      // The wizard closes only with its ✕, a tap next to it would lose what was typed.
+      if (ev.target === target && this._dialog?.type !== "setup") {
         this._dialog = null;
         this._error = null;
         this._render();
@@ -300,6 +307,10 @@ export class Events {
       return;
     }
     ev.stopPropagation();
+    if (a.startsWith("setup-")) {
+      this._setupClick(a, target);
+      return;
+    }
     switch (a) {
       case "backup-create":
         this._run(() => this._ws("backup/create", { reason: "manual" }));

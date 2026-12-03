@@ -12,6 +12,7 @@
  *   budgets.js              budgets with spendings
  *   dialog-item.js          entry form and related dialogs
  *   dialog-import.js        export/import and bank file dialogs
+ *   dialog-setup.js         Einrichtungs-Assistent (first start and „Mehr“)
  *   events.js               click, change and submit handlers
  *   format.js               language, numbers, dates
  *   bank-import.js          bank files and matching (Outbank reader unchanged, see tests/panel)
@@ -34,6 +35,7 @@ import { DashboardView } from "./view-dashboard.js";
 import { HouseholdsView } from "./view-households.js";
 import { ItemDialog } from "./dialog-item.js";
 import { ImportDialog } from "./dialog-import.js";
+import { SetupWizard } from "./dialog-setup.js";
 import { Events } from "./events.js";
 
 class HaushaltsbuchPanel extends HTMLElement {
@@ -80,6 +82,10 @@ class HaushaltsbuchPanel extends HTMLElement {
     this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
     this.shadowRoot.addEventListener("submit", (ev) => this._onSubmit(ev));
     this.shadowRoot.addEventListener("input", (ev) => {
+      if (ev.target.dataset?.setup) {
+        this._setupInput(ev.target, false);
+        return;
+      }
       if (ev.target.name === "item-search") {
         this._search = ev.target.value;
         this._applySearch();
@@ -159,6 +165,7 @@ class HaushaltsbuchPanel extends HTMLElement {
     try {
       this._state = await this._ws("state");
       if (this._scope !== "me" && !this._state.households.some((h) => h.id === this._scope)) this._scope = "me";
+      this._maybeOpenSetup();
       await this._loadView();
       this._error = null;
     } catch (err) {
@@ -557,7 +564,8 @@ class HaushaltsbuchPanel extends HTMLElement {
     if (d.type === "spending") body = this._renderSpendingForm(d);
     if (d.type === "assign") body = this._renderAssignForm(d);
     if (d.type === "csv-map") body = this._renderColumnForm(d);
-    return `<div class="overlay" data-action="close-overlay"><div class="dialog" role="dialog" aria-modal="true">${body}</div></div>`;
+    if (d.type === "setup") body = this._renderSetup(d);
+    return `<div class="overlay" data-action="close-overlay"><div class="dialog ${d.type === "setup" ? "setup-dialog" : ""}" role="dialog" aria-modal="true">${body}</div></div>`;
   }
 
   _toggleIncognito() {
@@ -573,7 +581,7 @@ class HaushaltsbuchPanel extends HTMLElement {
 
 // The views, dialogs and event handlers live in their own files as classes; their
 // methods become methods of the panel. A name used twice is an error, not an override.
-for (const part of [StatsView, TimelineView, Budgets, ItemsView, DashboardView, HouseholdsView, ItemDialog, ImportDialog, Events]) {
+for (const part of [StatsView, TimelineView, Budgets, ItemsView, DashboardView, HouseholdsView, ItemDialog, ImportDialog, SetupWizard, Events]) {
   for (const name of Object.getOwnPropertyNames(part.prototype)) {
     if (name === "constructor") continue;
     if (Object.prototype.hasOwnProperty.call(HaushaltsbuchPanel.prototype, name)) throw new Error(`Haushaltsbuch: ${name} is defined twice`);
