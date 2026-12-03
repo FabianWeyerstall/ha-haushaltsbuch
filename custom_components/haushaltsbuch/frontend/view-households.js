@@ -38,7 +38,7 @@ export class HouseholdsView {
         </div>`
       )
       .join("") : ""}
-    ${this._state.user.is_admin ? this._renderBackups() : ""}`;
+    ${this._state.user.is_admin && !this._demo ? this._renderBackups() : ""}`;
   }
 
   /** „Hilfe zum Start“: the setup wizard (and later more) at any time. */
@@ -50,7 +50,10 @@ export class HouseholdsView {
       </button>`;
     return `<div class="card menu-card">
       <h3>${tr("Hilfe zum Start", "Getting started")}</h3>
-      ${row("setup-open", "mdi:auto-fix", 1, tr("Einrichtungs-Assistent", "Setup wizard"), this._state.items.length ? tr("Gehalt, feste Kosten und Budgets Schritt für Schritt dazunehmen", "Add salary, fixed costs and budgets step by step") : tr("Gehalt, feste Kosten und Budgets Schritt für Schritt", "Salary, fixed costs and budgets step by step"))}
+      ${this._demo ? "" : row("setup-open", "mdi:auto-fix", 1, tr("Einrichtungs-Assistent", "Setup wizard"), this._state.items.length ? tr("Gehalt, feste Kosten und Budgets Schritt für Schritt dazunehmen", "Add salary, fixed costs and budgets step by step") : tr("Gehalt, feste Kosten und Budgets Schritt für Schritt", "Salary, fixed costs and budgets step by step"))}
+      ${this._demo
+        ? row("demo-exit", "mdi:flask-off-outline", 4, tr("Demo beenden", "End the demo"), tr("Beispieldaten verwerfen, zurück zu deinen Daten", "Discard the sample data, back to your data"))
+        : row("demo-start", "mdi:flask-outline", 4, tr("Demo ansehen", "Try the demo"), tr("Beispieldaten ausprobieren, deine Daten bleiben unberührt", "Try it with sample data, your data stay untouched"))}
     </div>`;
   }
 

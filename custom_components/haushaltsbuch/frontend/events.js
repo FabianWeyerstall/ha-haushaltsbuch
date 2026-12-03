@@ -312,6 +312,16 @@ export class Events {
       return;
     }
     switch (a) {
+      case "demo-start":
+        this._startDemo();
+        break;
+      case "demo-exit":
+        this._dialog = { type: "demo-exit" };
+        this._render();
+        break;
+      case "demo-stop":
+        this._stopDemo(target.dataset.then || null);
+        break;
       case "backup-create":
         this._run(() => this._ws("backup/create", { reason: "manual" }));
         break;

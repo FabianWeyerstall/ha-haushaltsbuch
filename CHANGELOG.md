@@ -6,6 +6,12 @@ Ob nach einem Update ein Neustart von Home Assistant nötig ist, steht in den
 Release-Notes auf GitHub und in HACS. Der Hinweis wird beim Veröffentlichen
 automatisch aus den geänderten Dateien ermittelt (siehe `scripts/release_notes.py`).
 
+## 1.4.0 – 2026-12-03
+
+### Neu
+- **Demo-Modus**: Unter „Mehr“ → „Demo ansehen“ (und beim ersten Start) lässt sich das Haushaltsbuch mit Beispieldaten ausprobieren: ein Haushalt mit Gehalt, festen Kosten, Budgets samt Ausgaben und einem Jahr Umsätzen für die Statistik. Ein oranges Band oben zeigt, dass die Demo läuft. Alles lässt sich anlegen, ändern und importieren.
+- Die Demo liegt nur im Arbeitsspeicher und nur für dich. Sie wird nie gespeichert, kommt nie in Sicherungen, Sensoren oder den Kalender und berührt deine echten Daten nicht. Beim Beenden wird sie verworfen; „Beenden und selbst einrichten“ öffnet danach den Einrichtungs-Assistenten.
+
 ## 1.3.0 – 2026-12-03
 
 ### Neu
