@@ -6,6 +6,12 @@ Ob nach einem Update ein Neustart von Home Assistant nötig ist, steht in den
 Release-Notes auf GitHub und in HACS. Der Hinweis wird beim Veröffentlichen
 automatisch aus den geänderten Dateien ermittelt (siehe `scripts/release_notes.py`).
 
+## 1.3.0 – 2026-12-03
+
+### Neu
+- **Einrichtungs-Assistent**: Wer noch keine Posten hat, wird beim ersten Öffnen begrüßt und wählt zwischen „Einrichten“ und „Kontoauszug importieren“. Einrichten geht in vier kurzen Schritten: Gehalt (am Tag X, letzter Werktag oder z.B. letzter Donnerstag, auf Wunsch als Gehaltsmonat) und eine weitere Einnahme, feste Kosten zum Abhaken mit Betrag und Tag, Budgets mit Sammeltopf „Ungeplantes“, Kontostand. Am Ende steht, was pro Monat übrig bleibt.
+- Neue Karte **Hilfe zum Start** unter „Mehr“: Dort lässt sich der Assistent jederzeit wieder öffnen, auch um später Posten dazuzunehmen.
+
 ## 1.2.0 – 2026-12-01
 
 Die ruhigere Optik aus 1.2.0rc1 (Einzelheiten darunter), dazu:
