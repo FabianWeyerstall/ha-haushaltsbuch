@@ -176,7 +176,15 @@ await step("Hauptzahlen zählen hoch", async () => {
   assert.deepEqual(figures.wrong, [], "figures end on their real value");
 });
 await step("Kontostand bearbeiten", click('[data-action="edit-balance"]'), "Kontostand"); await close();
-await step("Kalender", tab("calendar"), "GEZ");
+await step("Kalender", async () => {
+  await tab("calendar")();
+  await page.waitForTimeout(700);
+  // GEZ is due in 15 days: from mid-month on that is on next month's page.
+  const t = new Date();
+  const due = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 15).toISOString().slice(0, 7);
+  const shownMonth = new Date(t.getFullYear(), t.getMonth(), 15).toISOString().slice(0, 7);
+  if (due !== shownMonth) await click('[data-action="month"][data-delta="1"]')();
+}, "GEZ");
 await step("Posten", tab("items"), "feste Kosten");
 await step("Posten anlegen", click('[data-action="new-item"]'), "Betrag"); await close();
 await step("Posten bearbeiten", click('[data-action="edit-item"]'), "Betrag"); await close();
