@@ -112,6 +112,7 @@ class Book:
         ignored = list(dict.fromkeys(str(k)[:120] for k in ignored if k))[-300:]
         profiles = _clean_csv_profiles(settings.get("csv_profiles"))
         categories = _clean_stats_categories(settings.get("stats_categories"))
+        rules = _clean_category_rules(settings.get("category_rules"))
         self.user(user_id)["settings"] = {
             "special_min_months": min_months,
             "special_min_amount": min_amount,
@@ -119,6 +120,9 @@ class Book:
             "stats_ignored": ignored,
             "csv_profiles": profiles,
             "stats_categories": categories,
+            # the setup wizard was finished or skipped: it no longer opens by itself
+            "setup_done": bool(settings.get("setup_done")),
+            "category_rules": rules,
         }
 
     def set_user_balance(self, user_id: str, balance: float, balance_date: str) -> None:
@@ -872,6 +876,45 @@ def _clean_stats_categories(values: Any) -> dict[str, str]:
         if key and category:
             result[key] = category
     return dict(list(result.items())[-3000:])
+
+
+RULE_FIELDS = ("name", "purpose", "any")
+MAX_RULES = 200
+
+
+def _clean_category_rules(values: Any) -> list[dict[str, Any]]:
+    """Category rules: "payee/purpose contains text → category or entry" (rules.js).
+
+    Kept in order, the first matching rule wins. A rule points either to a
+    category or to an entry (budget or regular item) by id.
+    """
+    if values is None:
+        return []
+    if not isinstance(values, list):
+        raise ValidationError("category_rules")
+    result: list[dict[str, Any]] = []
+    for raw in values[:MAX_RULES]:
+        if not isinstance(raw, dict):
+            raise ValidationError("category_rules")
+        text = " ".join(str(raw.get("text") or "").split())[:60]
+        field = raw.get("field") or "name"
+        if not text or field not in RULE_FIELDS:
+            raise ValidationError("category_rules")
+        rule: dict[str, Any] = {
+            "id": str(raw.get("id") or uuid4().hex[:10])[:20],
+            "field": field,
+            "text": text,
+            "words": bool(raw.get("words")),
+        }
+        if raw.get("item_id"):
+            rule["item_id"] = str(raw["item_id"])[:64]
+        else:
+            category = " ".join(str(raw.get("category") or "").split())[:60]
+            if not category:
+                raise ValidationError("category_rules")
+            rule["category"] = category
+        result.append(rule)
+    return result
 
 
 CSV_PROFILE_FIELDS = {

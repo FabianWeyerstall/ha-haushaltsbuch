@@ -6,6 +6,26 @@ Ob nach einem Update ein Neustart von Home Assistant nötig ist, steht in den
 Release-Notes auf GitHub und in HACS. Der Hinweis wird beim Veröffentlichen
 automatisch aus den geänderten Dateien ermittelt (siehe `scripts/release_notes.py`).
 
+## 1.5.0 – 2026-12-03
+
+### Neu
+- **Kategorie-Regeln** unter „Mehr“: z.B. „Empfänger enthält *bäckerei* → Budget Lebensmittel“. Eine Regel prüft Empfänger, Verwendungszweck oder beides und führt zu einer Kategorie, einem Budget oder einem Posten. Eine Vorschau zeigt beim Anlegen, welche gespeicherten Umsätze passen; „nur ganze Wörter“ verhindert Fehltreffer wie „dm“ in „Admiral“. Die oberste passende Regel gewinnt, die Reihenfolge lässt sich ändern.
+- Regeln gelten in der Statistik und beim CSV-Import (Budget-Regeln tragen Ausgaben ein, Posten-Regeln haken Termine ab). Von Hand Zugeordnetes und gemerkte Empfänger gehen immer vor.
+- Beim **Zuordnen** eines Umsatzes gibt es für die Zukunft drei Wahlen: nur dieser Umsatz, alle Umsätze dieses Empfängers (wie bisher) oder eine neue Regel mit vorgeschlagenem Wort.
+- README: Abschnitte zu Assistent, Demo und Regeln mit Bildern (Deutsch und Englisch).
+
+## 1.4.0 – 2026-12-03
+
+### Neu
+- **Demo-Modus**: Unter „Mehr“ → „Demo ansehen“ (und beim ersten Start) lässt sich das Haushaltsbuch mit Beispieldaten ausprobieren: ein Haushalt mit Gehalt, festen Kosten, Budgets samt Ausgaben und einem Jahr Umsätzen für die Statistik. Ein oranges Band oben zeigt, dass die Demo läuft. Alles lässt sich anlegen, ändern und importieren.
+- Die Demo liegt nur im Arbeitsspeicher und nur für dich. Sie wird nie gespeichert, kommt nie in Sicherungen, Sensoren oder den Kalender und berührt deine echten Daten nicht. Beim Beenden wird sie verworfen; „Beenden und selbst einrichten“ öffnet danach den Einrichtungs-Assistenten.
+
+## 1.3.0 – 2026-12-03
+
+### Neu
+- **Einrichtungs-Assistent**: Wer noch keine Posten hat, wird beim ersten Öffnen begrüßt und wählt zwischen „Einrichten“ und „Kontoauszug importieren“. Einrichten geht in vier kurzen Schritten: Gehalt (am Tag X, letzter Werktag oder z.B. letzter Donnerstag, auf Wunsch als Gehaltsmonat) und eine weitere Einnahme, feste Kosten zum Abhaken mit Betrag und Tag, Budgets mit Sammeltopf „Ungeplantes“, Kontostand. Am Ende steht, was pro Monat übrig bleibt.
+- Neue Karte **Hilfe zum Start** unter „Mehr“: Dort lässt sich der Assistent jederzeit wieder öffnen, auch um später Posten dazuzunehmen.
+
 ## 1.2.0 – 2026-12-01
 
 Die ruhigere Optik aus 1.2.0rc1 (Einzelheiten darunter), dazu:

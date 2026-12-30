@@ -10,7 +10,11 @@ export class Events {
     ev.preventDefault();
     const form = ev.target;
     const kind = form.dataset.form;
-    if (kind === "item") {
+    if (kind === "setup") {
+      this._setupNext();
+    } else if (kind === "rule") {
+      this._ruleSubmit(form);
+    } else if (kind === "item") {
       const item = this._readItemForm(form);
       const salaryBox = form.querySelector('[name="salary_cycle"]');
       const { editable, owner_name, owner, current_amount, contract_info, learned_days, budget_status, ...payload } = item;
@@ -48,23 +52,38 @@ export class Events {
       const direction = r[1] < 0 ? "expense" : "income";
       const amount = Math.abs(r[1]);
       const target = f.get("target");
+      const future = f.get("future") || "none";
+      const remember = future === "payee";
+      // „Regel“: a category rule for this payee word, placed on top so it wins over older ones.
+      const ruleText = String(f.get("rule_text") || "").trim();
+      const typed = String(f.get("category") || "").trim();
+      const newRule = future === "rule" && ruleText
+        ? { field: "name", text: ruleText, words: false, ...(target === "category" || target === "once" ? { category: typed || r[4] || r[3] || tr("Sonstiges", "Other") } : { item_id: target }) }
+        : null;
+      const rules = newRule ? [newRule, ...(this._state.user.settings?.category_rules || [])] : null;
+      if (future === "rule" && !ruleText) {
+        this._error = tr("Bitte ein Wort für die Regel eingeben.", "Please enter a word for the rule.");
+        this._render();
+        return;
+      }
       if (target === "category") {
         const st = this._state.user.settings || {};
         const own = { ...(st.stats_categories || {}) };
         const payee = `n:${nameKey(r[2] || "")}|${direction}`;
         const single = this._statsRowKey(r);
-        const category = String(f.get("category") || "").trim();
+        const category = typed;
         delete own[single];
-        if (f.get("remember") || !category) delete own[payee];
-        if (category) own[f.get("remember") ? payee : single] = category;
+        if (remember || newRule || !category) delete own[payee];
+        if (category && !newRule) own[remember ? payee : single] = category;
         this._dialog = null;
-        this._saveSpecialSettings({ stats_categories: own });
+        this._saveSpecialSettings({ stats_categories: own, ...(rules ? { category_rules: rules } : {}) });
         return;
       }
       this._run(async () => {
         if (target === "once") {
           const item = { name: String(f.get("name") || r[2] || tr("Umsatz", "Transaction")).trim(), direction, amount, category: String(f.get("category") || "").trim() || r[4] || r[3] || tr("Sonstiges", "Other"), icon: "mdi:receipt-text", start_date: r[0], schedule: { frequency: "once", interval: 1 }, confirmations: [{ due_date: r[0], status: "booked", actual_date: r[0], actual_amount: amount }] };
           await this._ws("import", { data: { format: "haushaltsbuch", items: [item] }, replace: false });
+          if (rules) await this._ws("settings", { settings: { special_min_months: 2, special_min_amount: 0, ...(this._state.user.settings || {}), category_rules: rules } });
           return;
         }
         const item = this._state.items.find((i) => i.id === target);
@@ -78,15 +97,16 @@ export class Events {
           const open = around.days.flatMap((x) => x.entries).filter((e) => e.item_id === item.id && e.status === null)
             .sort((a, b) => Math.abs(daysBetween(a.date, r[0])) - Math.abs(daysBetween(b.date, r[0])))[0];
           if (open) sync.confirmations.push({ item_id: item.id, due_date: open.due_date, actual_date: r[0], actual_amount: amount });
-          else if (!(f.get("remember") && item.editable !== false) && !(item.confirmations || []).some((c) => c.actual_date === r[0] && Math.abs((c.actual_amount ?? -1) - amount) < 0.01)) {
+          else if (!(remember && item.editable !== false) && !(item.confirmations || []).some((c) => c.actual_date === r[0] && Math.abs((c.actual_amount ?? -1) - amount) < 0.01)) {
             // No open date nearby (e.g. before the entry started, or that month is already
             // booked): keep the payment as a booking on its own date so it counts as assigned.
             if ((item.confirmations || []).some((c) => c.due_date === r[0])) throw new Error(tr(`„${item.name}“ hat am ${shortDate(r[0])} schon eine andere Buchung.`, `“${item.name}” already has another booking on ${shortDate(r[0])}.`));
             sync.confirmations.push({ item_id: item.id, due_date: r[0], actual_date: r[0], actual_amount: amount });
           }
         }
-        if (f.get("remember") && item.editable !== false) sync.keys.push({ item_id: item.id, key: `n:${nameKey(r[2] || "")}|${direction}` });
+        if (remember && item.editable !== false) sync.keys.push({ item_id: item.id, key: `n:${nameKey(r[2] || "")}|${direction}` });
         await this._ws("bank/sync", sync);
+        if (rules) await this._ws("settings", { settings: { special_min_months: 2, special_min_amount: 0, ...(this._state.user.settings || {}), category_rules: rules } });
       });
     } else if (kind === "csv") {
       const d = this._dialog;
@@ -144,6 +164,14 @@ export class Events {
 
   _onChange(ev) {
     const el = ev.target;
+    if (el.dataset.setup) {
+      this._setupInput(el, true);
+      return;
+    }
+    if (el.closest?.('form[data-form="rule"]')) {
+      this._ruleInput(el);
+      return;
+    }
     const kind = el.dataset.change;
     if (kind === "scope") {
       this._scope = el.value;
@@ -292,7 +320,8 @@ export class Events {
       return;
     }
     if (a === "close-overlay") {
-      if (ev.target === target) {
+      // The wizard closes only with its ✕, a tap next to it would lose what was typed.
+      if (ev.target === target && this._dialog?.type !== "setup") {
         this._dialog = null;
         this._error = null;
         this._render();
@@ -300,7 +329,25 @@ export class Events {
       return;
     }
     ev.stopPropagation();
+    if (a.startsWith("setup-")) {
+      this._setupClick(a, target);
+      return;
+    }
+    if (a.startsWith("rule-")) {
+      this._ruleClick(a, target);
+      return;
+    }
     switch (a) {
+      case "demo-start":
+        this._startDemo();
+        break;
+      case "demo-exit":
+        this._dialog = { type: "demo-exit" };
+        this._render();
+        break;
+      case "demo-stop":
+        this._stopDemo(target.dataset.then || null);
+        break;
       case "backup-create":
         this._run(() => this._ws("backup/create", { reason: "manual" }));
         break;
